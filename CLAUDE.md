@@ -76,7 +76,7 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 - `Actions.answer` runs before anything else on every incoming text. Only `YES 1234` acts, on what was stored. Near misses get a hint. A text that holds the code never reaches the model.
 - One action at a time, 10 minutes, one use. 3 wrong codes cancel it, 6 in a day lock all actions until the next day. The code is hidden in the log.
 - SMS go only to saved contacts with a full number, never to short numbers. Texts that look like a one-time code are refused.
-- **Keep targetSdk below 37.** From 37 on, Android 17 holds back SMS that look like codes for three hours, which would include "YES 1234".
+- **Keep targetSdk below 37.** From 37 on, Android 17 holds back SMS that look like codes for three hours, which would include "YES 1234". With target 34 it arrives (tested with a real SMS on 23 Dec 2026).
 
 ## Notifications
 - Only from apps the owner picked. Bank, payment, authenticator and SMS apps cannot be picked. Android itself also hides codes from apps like this one.

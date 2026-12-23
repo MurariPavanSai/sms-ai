@@ -155,7 +155,7 @@ Version 1.4, in personal use on one phone with Android 17. It is built for Andro
 | Reminders | Tested with a real SMS. After a restart they are booked again |
 | Reading contacts, calendar, missed calls and notifications | Tested on the phone |
 | YES codes for replies and calendar events | Tested in the app's Ask here box |
-| `YES 1234` sent as a real SMS | **Not proven yet.** Newer Android versions can hold back SMS that look like codes |
+| `YES 1234` sent as a real SMS | Reaches the app and is answered. Confirming a real action this way is not tested yet |
 | SMS to a contact, and replying in WhatsApp itself | **Only tested with stand-ins so far** |
 
 Known limits:
@@ -175,7 +175,6 @@ None of this is built yet. If you want to help, these would make life with a sim
 - **Voice.** Call the home phone and speak, for people who find typing on keys hard.
 - **Buses and trains.** Live timings, which matter most to people without a map in their hand.
 - **More languages.** Tested short commands and answers in more Indian languages.
-- **Codes as words.** `YES MANGO` instead of `YES 4821`, if Android holds back codes.
 - **Install without a computer.** A ready-made app file, so a family member can set it up in minutes.
 
 A good test for any new idea: **does it give someone their answer and let them put the phone away?** If it gives them a reason to stay, it does not belong here.
