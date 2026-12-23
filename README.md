@@ -201,4 +201,4 @@ To add a tool, start with `Tool.java` and one of the short tools in `PhoneTools.
 
 ## License
 
-No license has been chosen yet, so for now all rights are reserved.
+[MIT](LICENSE). Use it, change it and share it, as long as you keep the copyright notice.
