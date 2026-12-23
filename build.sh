@@ -3,6 +3,8 @@
 #   ./build.sh           build and sign out/SMS-AI.apk
 #   ./build.sh test      run the unit tests on this Mac
 #   ./build.sh install   build, then update the app on the USB phone (keeps its data)
+#   ./build.sh voice     start the helper for voice calls on the USB phone. Needed again after each restart
+#   ./build.sh voice-stop  stop it: calls ring as usual
 #   ./build.sh key       once, for a new copy of this project: create your own signing key
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -54,9 +56,9 @@ run_tests() {
   rm -rf out/test
   mkdir -p out/test
   # Only the classes without Android code are pulled in. The suites do not share anything, so they run side by side.
-  "$JAVA_HOME/bin/javac" -encoding UTF-8 -nowarn -sourcepath src -cp "$json" -d out/test test/*.java
+  "$JAVA_HOME/bin/javac" -encoding UTF-8 -nowarn -sourcepath src -cp "$json" -d out/test test/*.java voice/Guard.java
   local pids=() failed=0 suite pid
-  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest ActionsTest NoticesTest; do
+  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest ActionsTest NoticesTest LiveTest GuardTest; do
     "$JAVA_HOME/bin/java" -cp "out/test:$json" "$PKG.$suite" & pids+=($!)
   done
   for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
@@ -70,10 +72,32 @@ install_app() {
   "$ADB" shell dumpsys package "$PKG" | grep -E 'versionCode|versionName' | sed 's/^ */  /'
 }
 
+voice_helper() {
+  rm -rf out/voice && mkdir -p out/voice
+  "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -nowarn -bootclasspath "$SDK/platforms/android-36/android.jar:$TOOLS/core-lambda-stubs.jar" -d out/voice voice/*.java
+  find out/voice -name '*.class' -print0 | xargs -0 "$TOOLS/d8" --release --min-api 34 --lib "$ANDROID_JAR" --output out/voice.jar
+  "$ADB" push out/voice.jar /data/local/tmp/smsai-voice.jar
+}
+
+# The helper runs on its own, so the cable can be unplugged. If it ever fails, the loop starts it again.
+start_voice() {
+  local run='CLASSPATH=/data/local/tmp/smsai-voice.jar app_process / CallHelper serve'
+  stop_voice
+  "$ADB" shell "setsid nohup sh -c 'echo \$\$ > /data/local/tmp/smsai-voice.pid; while true; do $run; sleep 10; done' > /data/local/tmp/smsai-voice.log 2>&1 < /dev/null &"
+  for _ in $(seq 1 20); do "$ADB" shell cat /data/local/tmp/smsai-voice.log | grep -q '^ready true' && { echo "The voice helper is running. You can unplug the cable."; return; }; sleep 0.5; done
+  "$ADB" shell cat /data/local/tmp/smsai-voice.log; stop_voice; die "The voice helper did not start."
+}
+
+stop_voice() {
+  "$ADB" shell 'f=/data/local/tmp/smsai-voice.pid; [ -f $f ] && kill -- -$(cat $f) 2>/dev/null; rm -f $f; true'
+}
+
 case "${1:-build}" in
   build) build ;;
   test) run_tests ;;
   install) build; install_app ;;
+  voice) voice_helper; start_voice ;;
+  voice-stop) stop_voice; "$ADB" shell am broadcast -n "$PKG/.VoiceReady" --ez stopped true > /dev/null; echo "The voice helper is stopped. Calls ring as usual." ;;
   key) make_key ;;
-  *) die "Use: ./build.sh [build|test|install|key]" ;;
+  *) die "Use: ./build.sh [build|test|install|voice|voice-stop|key]" ;;
 esac

@@ -25,19 +25,24 @@ Personal Android app, `com.murari.smsai`. The owner texts a question from a keyp
 | `Weather.java` | Open-Meteo, no key. Remembers up to 10 places |
 | `Http.java`, `Net.java` | The internet, as an interface and for real. GET is https only and refuses home-network addresses |
 | `Prefs.java` | Settings, keys, conversation, log, cap of 90 SMS a day |
-| `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, "Ask here" test box, key test, log |
-| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, with the fake internet and phone in `Fake.java` |
+| `VoiceService.java` | One voice call: decides whether it may be answered, and joins `Live` with the helper |
+| `Live.java`, `WebSocket.java` | The talk with Gemini Live, and the small web socket client under it |
+| `Speech.java`, `Sound.java` | The phone's own voice, for when Gemini cannot be reached |
+| `VoiceReady.java` | The helper reports that it started or stopped |
+| `voice/CallHelper.java`, `voice/Guard.java` | The helper, run as the shell user, and its microphone safeguard. Not part of the app |
+| `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, switch for voice calls, "Ask here" test box, key test, log |
+| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, with the fake internet and phone in `Fake.java` |
 
-Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm and the other Android classes has no Android imports, so it runs in plain JVM tests.
+Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, VoiceService, VoiceReady, Speech, CallHelper and the other Android classes has no Android imports, so it runs in plain JVM tests.
 
 ## Building
 - SDK: `/opt/homebrew/share/android-commandlinetools` (platform android-36, build-tools 36.0.0, adb).
 - Steps: `aapt2 link` the manifest, `javac` (source/target 8, bootclasspath android.jar + core-lambda-stubs.jar), `d8 --min-api 26`, zip, `zipalign`, `apksigner`.
 - Sign with `signing-key.p12`, alias `smsai`. The password is in `signing-password.txt`. Git ignores both files. A different key cannot update the installed app, and uninstalling erases the owner's keys and settings.
-- `./build.sh` builds, `./build.sh test` runs the tests, `./build.sh install` updates the USB phone. Works on this Mac with JDK 17. Raise versionCode for each release.
+- `./build.sh` builds, `./build.sh test` runs the tests, `./build.sh install` updates the USB phone, `./build.sh voice` and `voice-stop` start and stop the helper for voice calls. Works on this Mac with JDK 17. Raise versionCode for each release.
 - The app's screen shows the owner's number. When reading it through adb, output only the log and the test answer.
 
-## Current behaviour (1.4)
+## Current behaviour (1.6)
 - The model asks for tools itself (function calling, `store: false`, history resent). There is no separate "should I search?" call.
 - If the AI fails after a tool worked, the raw result is sent. A reply always goes out.
 - Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key).
@@ -88,8 +93,19 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 - Gemini's built-in `google_maps` tool. **The owner's key cannot use it** (same errors as Google Search), so places come from the web search.
 - English only. Its terms want each source shown with its name, the words "Google Maps" and a link, right after the text. An SMS answer does not do that yet. Decide on this before turning billing on.
 
+## Voice calls, tested 24 Dec 2026 on the Nothing A059P (Qualcomm SM7635, Android 17)
+- Apps cannot hear or speak in a call. `CallHelper` can, because the shell user holds CALL_AUDIO_INTERCEPTION, CAPTURE_AUDIO_OUTPUT and ANSWER_PHONE_CALLS. It is started with `app_process`, detached with `setsid nohup`, and survives unplugging the cable. A restart ends it. Turning off USB debugging probably does too (not tested).
+- The helper holds no key and makes no decision. On ringing it starts `VoiceService` and names the caller. The app answers yes or no (`Live.refusal`: switch, saved number, key, an hour a day). `VoiceService` and `VoiceReady` are protected by CALL_AUDIO_INTERCEPTION, so only the shell and the system can start them. The local socket needs a random token.
+- **Speaking:** `AudioTrack`, USAGE_MEDIA, 48 kHz **stereo**, preferred device TYPE_TELEPHONY. Mono goes elsewhere. `getCallUplinkInjectionAudioTrack` is silent on this phone.
+- **Hearing:** one `AudioRecord`, source VOICE_CALL, 16 kHz stereo. Left is what leaves this phone, right is the caller. **Never open a second call recording:** only the first gets sound, the other is silent without an error. That once made the safeguard useless while its code looked right.
+- **Microphone:** `AudioSystem.setParameters("device_mute=true;direction=tx")` mutes the microphone alone. Android's own mute would silence the AI as well (reported for Qualcomm phones, not tried here). It is repeated every second, and undone only after the call is over.
+- **Safeguard:** `Guard` listens to the left channel while the AI is silent. Half a second of sound there ends the call. **Automatic answering must never work without the mute and this check:** a faked number could otherwise listen to the room. After a change here, repeat the real test: break the mute on purpose, talk in the room, and see the call end.
+- Voice gets only `web_search`, weather and places. Never phone tools: a number can be faked, and there is no code to confirm with (key presses do not arrive as sound).
+- Gemini Live: `gemini-live-1`, then `gemini-4-live`, `gemini-3.8-live`. WebSocket `BidiGenerateContent`, key in the `x-goog-api-key` header, 16 kHz in, 24 kHz out, sessions of at most 15 minutes. Free on the free plan. Paid: about $0.005 a minute in and $0.018 out. Checked 24 Dec 2026.
+- Test without a call: `adb shell "CLASSPATH=/data/local/tmp/smsai-voice.jar app_process / CallHelper test FILE.wav"` (16 kHz mono), or `CallHelper fail` for the error message. The helper's log is `/data/local/tmp/smsai-voice.log`. It never contains what was said in a real call.
+
 ## Threats to design for
-- The sender of an SMS can be faked. Replies go only to the saved number, so a faked question leaks nothing, but a faked command could act.
+- The sender of an SMS can be faked, and so can the number of a caller. Replies go only to the saved number, so a faked question leaks nothing, but a faked command could act.
 - Web pages, notifications, contacts and calendar entries can contain text aimed at the model.
 - Tool results only ever enter the conversation as tool results. `Links` stops a page from making the app open an address that carries data away.
 - So the app's code, not the prompt, must enforce confirmation and limits.

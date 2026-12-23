@@ -81,7 +81,7 @@ public class AgentTest {
         t = System.currentTimeMillis(); same(b.reply("q"), "quick"); took = System.currentTimeMillis() - t; check(took < 700, "did not wait for the slow model, took " + took);
         same(f.count(c -> c.model().equals("gemini-3.5-flash-lite")), 1); has(f.notes.toString(), "gemini-3.5-flash-lite is slow, also asking gemini-3.1-flash-lite"); has(f.notes.toString(), "AI 0.0s), gemini-3.1-flash-lite");
         // a slow model that still answers first wins, even though a second one was asked
-        f = new Fake(c -> { sleep(c.model().equals("gemini-3.5-flash-lite") ? 400 : 2000); return say(c.model()); }); b = f.brain("t", ""); b.patienceMs = 200;
+        f = new Fake(c -> { sleep(c.model().equals("gemini-3.5-flash-lite") ? 300 : 2000); return say(c.model()); }); b = f.brain("t", ""); b.patienceMs = 200;
         same(b.reply("q"), "gemini-3.5-flash-lite"); same(f.calls.size(), 2);
         // all of them fail or hang: an explanation, in time
         f = new Fake(c -> { if (c.model().equals("gemini-3.1-flash-lite")) return new Http.Response(503, "busy"); sleep(5000); return say("late"); }); b = f.brain("t", ""); b.patienceMs = 100; b.limitMs = 1500; b.answerMs = 300;

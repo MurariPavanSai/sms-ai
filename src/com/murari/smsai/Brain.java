@@ -287,7 +287,7 @@ final class Brain {
         return new JSONObject().put("turns", new JSONArray()).put("rest", "");
     }
 
-    private static String now() { return new SimpleDateFormat("EEE d MMM yyyy, h:mm a zzz", Locale.ENGLISH).format(new Date()); }
+    static String now() { return new SimpleDateFormat("EEE d MMM yyyy, h:mm a zzz", Locale.ENGLISH).format(new Date()); }
     private static String trim(String s) { return s == null ? "" : s.trim(); }
     private static String key(String s) { return s == null ? "" : s.replaceAll("\\s", ""); }   // pasted keys often carry line breaks
     static String shorten(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }

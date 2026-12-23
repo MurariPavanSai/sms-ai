@@ -4,7 +4,9 @@
 
 SMS AI turns an Android phone you leave at home into an assistant you can text. Send it a question from any keypad phone, and it replies by SMS. It can search the web, check the weather, set reminders, find a contact, read your calendar, and tell you what is waiting on WhatsApp.
 
-The phone in your pocket needs no internet, no apps and no data plan. It only needs SMS.
+You can also **call** the phone at home and talk to Gemini, if your phone supports it. See [Voice calls](#voice-calls).
+
+The phone in your pocket needs no internet, no apps and no data plan. It only needs SMS and calls.
 
 ```
 You:    weather tomorrow
@@ -74,6 +76,29 @@ SMS AI separates the two. **You keep the answers and leave the feed behind.**
 
 It replies in the language you write in. Scripts such as Tamil or Hindi fit fewer characters in an SMS, so those answers are shorter.
 
+## Voice calls
+
+Call the Android phone at home from your keypad phone. It answers after about 3 seconds, and you talk with Gemini as in any call. You can interrupt it, and it understands several languages.
+
+This part is experimental, optional and off by default.
+
+- **On a call it can search the web, and look up weather and places.** Reminders, contacts, messages and everything else private stay on SMS, because a caller's number can be faked.
+- **Only your saved number is answered.** Every other call rings as usual.
+- **Pick up within 3 seconds** and the call is an ordinary call. The AI stays out.
+- **At most 10 minutes per call and one hour a day.**
+- If Gemini cannot be reached, the phone says so and hangs up, so you are not left in silence.
+
+**It needs a small helper.** Android does not let normal apps hear or speak in a call. The helper is started from your computer and runs with the rights of USB debugging:
+
+```bash
+./build.sh voice        # start it, then unplug the cable
+./build.sh voice-stop   # stop it
+```
+
+Then switch on **Answer calls from my keypad phone** in the app. After every restart of the Android phone, the helper has to be started again. USB debugging has to stay on.
+
+**It may not work on your phone.** It was built and tested on one phone only, a Nothing phone with a Qualcomm chip and Android 17. Other phones may not let the helper into the call, or may ignore the microphone setting. In that case the call ends instead of staying open.
+
 ## How it works
 
 ```mermaid
@@ -134,20 +159,28 @@ Anyone can fake the sender of an SMS, and any web page or message can contain te
 - **At most 90 SMS a day**, so a mistake cannot use up your plan.
 - The app makes no payments and changes no phone settings.
 
+For voice calls:
+
+- **Nobody can listen to your room.** The home phone's microphone is muted for the whole call. The helper also listens to what leaves the phone, and ends the call if it hears the room for half a second.
+- **A caller with a faked number** can only talk to the AI and use web search, weather and places. The time limits still apply.
+- **The helper has no keys and does not log what you say.** It only passes on sound, and the app decides which calls it may answer.
+- **USB debugging stays on.** Computers you have already allowed can then control the phone over a cable, so allow only your own.
+
 ## Privacy
 
 - Your keys, notes, reminders and settings stay on the Android phone. The app has no account and no tracking.
 - To answer, the app sends your question and what the tools found to Google Gemini. **On Gemini's free plan, Google may use that text to improve its products.** That includes messages, contacts or calendar entries you ask about. If you do not want this, leave those switches off or use a paid key.
+- In a voice call, the sound of your voice goes to Google Gemini, under the same rules. The app keeps no recording and does not log your words.
 - Web searches go to Tavily, and weather requests to Open-Meteo.
 - SMS itself is not encrypted. Your mobile operator can read it. Do not text passwords.
 
 ## What it costs
 
-The app is free. You pay your normal SMS rates for replies from the home phone. The free plans of Gemini and Tavily have been enough for one person so far, but both have limits, and those can change.
+The app is free. You pay your normal SMS rates for replies from the home phone, and your normal call rates when you call it. The free plans of Gemini and Tavily have been enough for one person so far, but both have limits, and those can change.
 
 ## Status
 
-Version 1.4, in personal use on one phone with Android 17. It is built for Android 8 and newer, but other versions and phones are untested.
+Version 1.6, in personal use on one phone with Android 17. It is built for Android 8 and newer, but other versions and phones are untested.
 
 | Part | State |
 |---|---|
@@ -157,11 +190,14 @@ Version 1.4, in personal use on one phone with Android 17. It is built for Andro
 | YES codes for replies and calendar events | Tested in the app's Ask here box |
 | `YES 1234` sent as a real SMS | Reaches the app and is answered. Confirming a real action this way is not tested yet |
 | SMS to a contact, and replying in WhatsApp itself | **Only tested with stand-ins so far** |
+| Voice calls | Tested with real calls, also with the cable unplugged. Nothing from the room was heard. Not yet used for days on end |
+| Ending a call when the microphone is open | Tested in a real call with the mute broken on purpose |
+| Leaving other callers alone, and picking up by hand first | **Not tested with real calls yet.** The number check has its own tests |
 
 Known limits:
 
 - One owner and one number per phone.
-- After a restart, the Android phone has to be unlocked once before the app works.
+- After a restart, the Android phone has to be unlocked once before the app works. For voice calls, the helper also has to be started again.
 - Places come from a web search on a free Gemini key, not from a live map. Check opening hours and distances.
 - AI makes mistakes. Do not rely on it for medical, legal, money or emergency matters. **For an emergency, call.**
 
@@ -172,7 +208,7 @@ None of this is built yet. If you want to help, these would make life with a sim
 - **A morning text.** Weather, first meeting and birthdays, once a day, only if you ask for it.
 - **Important people only.** One SMS when a person you chose writes, with quiet hours. Everyone else waits.
 - **Family mode.** A few trusted numbers on one home phone, each with their own notes and limits.
-- **Voice.** Call the home phone and speak, for people who find typing on keys hard.
+- **Voice without a computer.** Calls work now, but the helper has to be started from a computer after every restart. That is too hard for most families.
 - **Buses and trains.** Live timings, which matter most to people without a map in their hand.
 - **More languages.** Tested short commands and answers in more Indian languages.
 - **Install without a computer.** A ready-made app file, so a family member can set it up in minutes.
@@ -185,7 +221,7 @@ Plain Java, no libraries, no Gradle. `build.sh` calls the Android tools directly
 
 ```bash
 ./build.sh           # build and sign out/SMS-AI.apk
-./build.sh test      # over 900 checks with a fake internet and a fake phone
+./build.sh test      # over 1,100 checks with a fake internet and a fake phone
 ./build.sh install   # update the app on the USB phone and keep its data
 ```
 
@@ -194,6 +230,7 @@ The tests need the `org.json` library. The script looks for it in the Gradle cac
 | Folder | Contents |
 |---|---|
 | `src/com/murari/smsai/` | The app. Everything except the Android classes runs in plain Java tests |
+| `voice/` | The helper for voice calls. It runs outside the app |
 | `test/` | Test suites, and the fakes they use |
 | [`CLAUDE.md`](CLAUDE.md) | What each file does, API facts, and the rules that must not be broken |
 

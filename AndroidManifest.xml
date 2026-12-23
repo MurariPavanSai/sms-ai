@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.murari.smsai" android:versionCode="5" android:versionName="1.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.murari.smsai" android:versionCode="8" android:versionName="1.6">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -15,11 +15,17 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Voice calls: keeps the connection to Gemini open while the caller talks -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- To list the apps whose notifications may be read -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
@@ -49,5 +55,10 @@
             </intent-filter>
         </service>
         <service android:name=".AnswerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Only a helper started over USB holds this permission. Android never gives it to an ordinary app -->
+        <service android:name=".VoiceService" android:exported="true" android:permission="android.permission.CALL_AUDIO_INTERCEPTION" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Connects a phone call from the owner to an AI voice" />
+        </service>
+        <receiver android:name=".VoiceReady" android:exported="true" android:permission="android.permission.CALL_AUDIO_INTERCEPTION" />
     </application>
 </manifest>

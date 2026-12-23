@@ -2,6 +2,7 @@ package com.murari.smsai;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.provider.Settings;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -28,6 +29,16 @@ final class Prefs implements Brain.Store {
 
     boolean isOn(Phone.Part part) { return p.getBoolean("tool." + part.name(), false); }
     void setOn(Phone.Part part, boolean on) { p.edit().putBoolean("tool." + part.name(), on).commit(); }
+
+    boolean voice() { return p.getBoolean("voice", false); }
+    void setVoice(boolean on) { p.edit().putBoolean("voice", on).commit(); }
+    int voiceSecondsToday() { return today().equals(p.getString("voiceDay", "")) ? p.getInt("voiceUsed", 0) : 0; }
+    void addVoiceSeconds(int s) { synchronized (LOCK) { p.edit().putInt("voiceUsed", voiceSecondsToday() + s).putString("voiceDay", today()).commit(); } }
+
+    /** The helper for voice calls ends when the phone restarts, or when USB debugging is turned off. */
+    void setHelper(Context c, boolean started) { p.edit().putInt("helperBoot", started ? boot(c) : -1).commit(); }
+    boolean helperRunning(Context c) { return p.getInt("helperBoot", -1) == boot(c) && Settings.Global.getInt(c.getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1; }
+    private static int boot(Context c) { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0); }
 
     /** Package names of the apps whose notifications may be read. */
     java.util.Set<String> noticeApps() { return new java.util.HashSet<>(p.getStringSet("noticeApps", new java.util.HashSet<>())); }

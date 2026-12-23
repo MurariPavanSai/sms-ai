@@ -41,8 +41,8 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     private Prefs prefs;
     private SharedPreferences raw;
     private LinearLayout page;
-    private TextView status, testResult, log;
-    private Switch power;
+    private TextView status, voiceStatus, testResult, log;
+    private Switch power, voice;
     private Button allowSms, allowBattery, tryButton, testKey, pickApps;
     private Phone.Part wanted;   // waiting for the owner to come back from Android's notification page
     private EditText phone, gemini, tavily, claude, city, question;
@@ -90,6 +90,17 @@ public final class MainActivity extends Activity implements SharedPreferences.On
             tools.put(part, s);
             if (part == Phone.Part.NOTIFICATIONS) pickApps = button("Choose the apps", v -> chooseApps());
         }
+
+        heading("Voice calls");
+        text("Call this phone from your keypad phone and talk to Gemini. Only your saved number is answered, after about 3 seconds. Pick up sooner to take the call yourself.\n\n"
+                + "On a call it can search the web and look up weather and places. Messages, contacts and everything else private stay on SMS, because a caller's number can be faked. On the free plan, Google may use what is said to improve its products.", 14);
+        voice = new Switch(this);
+        voice.setText("Answer calls from my keypad phone");
+        voice.setTextSize(17);
+        voice.setMinHeight(dp(56));
+        voice.setOnClickListener(v -> { boolean on = voice.isChecked() && ready(); prefs.setVoice(on); refresh(); });
+        page.addView(voice, wide());
+        voiceStatus = text("", 14);
 
         heading("Test");
         question = new EditText(this);
@@ -223,6 +234,10 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         status.setText(!prefs.enabled() ? "Off. Fill in the number and Gemini key, then switch it on."
                 : !sms ? "On, but it cannot read SMS until you allow the permission."
                 : "On. Waiting for SMS from " + prefs.get(Prefs.PHONE) + ".");
+        voice.setChecked(prefs.voice());
+        voiceStatus.setText(!prefs.voice() ? "Off. Calls ring as usual."
+                : prefs.helperRunning(this) ? "On. Waiting for a call from " + prefs.get(Prefs.PHONE) + ". Used today: " + (prefs.voiceSecondsToday() + 59) / 60 + " of " + Live.DAILY_SECONDS / 60 + " minutes."
+                : "On, but the helper is not running, so calls ring as usual. It has to be started after each restart: connect this phone to your computer and run ./build.sh voice");
         String l = prefs.logText();
         log.setText(l.isEmpty() ? "Nothing yet." : l);
     }
