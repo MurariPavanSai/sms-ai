@@ -1,0 +1,8 @@
+# Never publish the signing key: whoever has it can make updates your phone accepts
+*.p12
+*.jks
+signing-password.txt
+
+out/
+*.apk
+.DS_Store

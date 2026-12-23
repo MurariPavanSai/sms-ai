@@ -1,0 +1,79 @@
+#!/bin/bash
+# Builds, tests and installs SMS AI without Gradle.
+#   ./build.sh           build and sign out/SMS-AI.apk
+#   ./build.sh test      run the unit tests on this Mac
+#   ./build.sh install   build, then update the app on the USB phone (keeps its data)
+#   ./build.sh key       once, for a new copy of this project: create your own signing key
+set -euo pipefail
+cd "$(dirname "$0")"
+
+SDK="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
+TOOLS="$SDK/build-tools/36.0.0"
+ANDROID_JAR="$SDK/platforms/android-36/android.jar"
+ADB="$SDK/platform-tools/adb"
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
+PKG=com.murari.smsai
+KEY=signing-key.p12              # these two stay on your computer. Git ignores them
+PASS_FILE=signing-password.txt
+APK=out/SMS-AI.apk
+export KEY_PASS="${KEY_PASS:-$(cat "$PASS_FILE" 2>/dev/null || true)}"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+make_key() {
+  [ ! -e "$KEY" ] && [ ! -e "$PASS_FILE" ] || die "A signing key is already here. A new one could not update the app on your phone."
+  (umask 077; openssl rand -hex 16 > "$PASS_FILE")
+  KEY_PASS="$(cat "$PASS_FILE")" "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEY" -storetype PKCS12 -alias smsai -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=SMS AI" -storepass:env KEY_PASS
+  echo "Created $KEY and $PASS_FILE. Keep a copy of both: without them you cannot update the installed app."
+}
+
+build() {
+  # Updates only install if they are signed with the same key, so a new one is never created by accident.
+  [ -f "$KEY" ] && [ -n "$KEY_PASS" ] || die "$KEY or $PASS_FILE is missing. If the app is already on your phone, restore them: another key cannot update it. If this is a new copy, run ./build.sh key"
+  rm -rf out/classes out/dex out/*.apk
+  mkdir -p out/classes out/dex
+
+  "$TOOLS/aapt2" link --manifest AndroidManifest.xml -I "$ANDROID_JAR" -o out/unsigned.apk
+  find src -name '*.java' -print0 | xargs -0 "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -nowarn \
+    -bootclasspath "$ANDROID_JAR:$TOOLS/core-lambda-stubs.jar" -d out/classes
+  find out/classes -name '*.class' -print0 | xargs -0 "$TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output out/dex
+  zip -q -j out/unsigned.apk out/dex/classes.dex
+  "$TOOLS/zipalign" -f 4 out/unsigned.apk out/aligned.apk
+  "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias smsai --ks-pass env:KEY_PASS \
+    --v4-signing-enabled false --out "$APK" out/aligned.apk
+  "$TOOLS/apksigner" verify "$APK"
+  rm -f out/unsigned.apk out/aligned.apk
+  echo "Built $APK: $("$TOOLS/aapt2" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)' versionName='\([^']*\)'.*/\1 \3 (code \2)/p")"
+}
+
+run_tests() {
+  # android.jar only has empty stubs, so the tests need the real org.json.
+  local json="${JSON_JAR:-$(find "$HOME/.gradle/caches" -name 'json-2*.jar' -path '*org.json*' 2>/dev/null | sort | tail -1)}"
+  [ -f "$json" ] || die "org.json not found. Set JSON_JAR to a json-*.jar from github.com/stleary/JSON-java."
+  rm -rf out/test
+  mkdir -p out/test
+  # Only the classes without Android code are pulled in. The suites do not share anything, so they run side by side.
+  "$JAVA_HOME/bin/javac" -encoding UTF-8 -nowarn -sourcepath src -cp "$json" -d out/test test/*.java
+  local pids=() failed=0 suite pid
+  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest ActionsTest NoticesTest; do
+    "$JAVA_HOME/bin/java" -cp "out/test:$json" "$PKG.$suite" & pids+=($!)
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  [ "$failed" -eq 0 ] || die "A test failed."
+}
+
+install_app() {
+  [ "$("$ADB" devices | awk '$2=="device"' | wc -l)" -eq 1 ] || die "Connect exactly one phone, unlocked, with USB debugging allowed."
+  # -r keeps the keys and settings. If this fails, fix the cause: never uninstall, that erases them.
+  "$ADB" install -r "$APK"
+  "$ADB" shell dumpsys package "$PKG" | grep -E 'versionCode|versionName' | sed 's/^ */  /'
+}
+
+case "${1:-build}" in
+  build) build ;;
+  test) run_tests ;;
+  install) build; install_app ;;
+  key) make_key ;;
+  *) die "Use: ./build.sh [build|test|install|key]" ;;
+esac

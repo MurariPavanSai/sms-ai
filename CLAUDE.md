@@ -1,0 +1,95 @@
+# SMS AI
+
+Personal Android app, `com.murari.smsai`. The owner texts a question from a keypad phone to this Android phone. The app answers with Gemini by SMS. Plain Java, no libraries, no Gradle, UI built in code.
+
+## Flow
+`SmsReceiver` (only the saved number) -> `AnswerJob` (expedited job, one at a time) -> `Brain.reply()` -> `Agent` (tool loop) -> `SmsSender` (same SIM, sent and delivery reports).
+
+| File | Job |
+|---|---|
+| `Brain.java` | Commands, memory, prompt, SMS length, error replies, key test |
+| `Agent.java` | The tool loop. Enforces 5 rounds, 4 calls at once, 60 s with 15 s kept for the answer |
+| `Gemini.java` | Interactions API, model fallback. Asks the next model too if one takes over 5 s (15 s for `+`), and gives busy or slow models a second try |
+| `Claude.java` | The same loop for `++` |
+| `Tool.java` | Base class of a tool: name, description, parameters, `run` |
+| `Google.java` | Google Search and Google Maps through Gemini. Remembers which models the key allows, separately for each |
+| `WebSearch.java`, `Places.java` | Google if allowed, otherwise Tavily. Places says when its answer is not from a live map |
+| `Phone.java`, `AndroidPhone.java` | The phone as an interface, and for real. `Phone.Part` lists the switches and their permissions |
+| `PhoneTools.java` | Reminders, notes, phone status, contacts, calendar and missed calls, as tools |
+| `Actions.java` | The YES-code lock. The only place that may send to other people or change the calendar |
+| `ActionTools.java` | Reads notifications, and prepares SMS, replies and events. It never acts itself |
+| `Secrets.java` | Recognises one-time codes and bank messages, and apps that may never be read |
+| `NoticeListener.java` | Android's notification access. Asks for the list when needed, stores nothing |
+| `Reminders.java`, `ReminderAlarm.java` | The saved list, and the alarm that texts due reminders and books the next one |
+| `ReadPage.java`, `Links.java` | Opens a page and returns its text. Only links from the owner or from search results of the same question |
+| `Weather.java` | Open-Meteo, no key. Remembers up to 10 places |
+| `Http.java`, `Net.java` | The internet, as an interface and for real. GET is https only and refuses home-network addresses |
+| `Prefs.java` | Settings, keys, conversation, log, cap of 90 SMS a day |
+| `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, "Ask here" test box, key test, log |
+| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, with the fake internet and phone in `Fake.java` |
+
+Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm and the other Android classes has no Android imports, so it runs in plain JVM tests.
+
+## Building
+- SDK: `/opt/homebrew/share/android-commandlinetools` (platform android-36, build-tools 36.0.0, adb).
+- Steps: `aapt2 link` the manifest, `javac` (source/target 8, bootclasspath android.jar + core-lambda-stubs.jar), `d8 --min-api 26`, zip, `zipalign`, `apksigner`.
+- Sign with `signing-key.p12`, alias `smsai`. The password is in `signing-password.txt`. Git ignores both files. A different key cannot update the installed app, and uninstalling erases the owner's keys and settings.
+- `./build.sh` builds, `./build.sh test` runs the tests, `./build.sh install` updates the USB phone. Works on this Mac with JDK 17. Raise versionCode for each release.
+- The app's screen shows the owner's number. When reading it through adb, output only the log and the test answer.
+
+## Current behaviour (1.4)
+- The model asks for tools itself (function calling, `store: false`, history resent). There is no separate "should I search?" call.
+- If the AI fails after a tool worked, the raw result is sent. A reply always goes out.
+- Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key).
+- Replies: 300 characters (2 SMS), or 130 if any character is outside ASCII. `toSmsText` swaps characters such as the rupee sign and curly quotes that would force the 70-character encoding.
+- The log shows every tool with its time and source, then the total, the steps and the model. It never shows what a phone tool returned.
+
+## Phone tools
+- All switches are off at first. A tool is offered to the model only while its switch is on and Android's permission is there. The prompt names what is off.
+- Only one alarm is booked, for the next reminder. `ReminderAlarm.check` runs on the alarm, after a restart or update, on a clock change and when the app opens. After a restart it needs the phone to be unlocked once, because the saved list is encrypted until then.
+- A reminder is taken off the list before it is sent, so it can never go out twice. Over 10 minutes late it says so, over a day late it is dropped. Reminders count towards the 90 SMS a day. At most 50 reminders and 200 notes.
+- Calendar: only visible calendars, no declined or cancelled events, never the description. All-day events are stored in UTC.
+- Contacts need at least two letters, so nobody can ask for the whole address book.
+
+## Where the time goes
+It is the Gemini calls (about 90% of the time), not the search or the network. Gemini calls took 1 to 10 s and sometimes hung.
+
+## Gemini API facts, checked 23 Dec 2026. Re-check in the docs before relying on them
+- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/interactions`, header `x-goog-api-key`.
+- Function tool: `{"type":"function","name","description","parameters":{JSON Schema}}`.
+- A call comes back in `steps` as `{"type":"function_call","id","name","arguments","signature"}`. Send all steps back exactly as received.
+- Return `{"type":"function_result","name","call_id","is_error","result":[{"type":"text","text"}]}`. Confirmed on live calls.
+- `generation_config.tool_choice: "none"` forces a text answer (accepted live). Steps from one model are not sent to another; it gets the results as plain text.
+- Final text: `steps` items of type `model_output`, then `content` items of type `text`.
+- Docs: ai.google.dev/gemini-api/docs/function-calling, /google-search, /maps-grounding, /thinking, /pricing, /rate-limits
+- Reported free limits: about 500 requests a day on `gemini-3.5-flash-lite`, about 20 on `gemini-4-hydrogen`. Limits are per project.
+
+## Google Search, as of 23 Dec 2026
+- The Custom Search JSON API is closed to new users and shuts down on 1 Jan 2027. Do not use it.
+- Google Search is Gemini's built-in `google_search` tool. **The owner's key cannot use it** (tested 23 Dec 2026): `gemini-2.5-flash-lite` gives 404 "no longer available to new users", the 3.x models give 429. "Test my Gemini key" in the app checks again.
+- With billing on: Gemini 3 and newer, 5,000 free searches a month, then $14 per 1,000. All tokens are then charged too.
+- Google's terms want its search suggestions shown with the answer, which an SMS cannot do. Decide on this before turning it on.
+- Tavily (already in the app): 1,000 free basic searches a month.
+
+## Actions that need a YES
+- `send_sms`, `reply_to_notification` and `add_calendar_event` only call `Actions.prepare`. That ends the question: the app writes the exact action and a random code to the owner, and the model's own words are dropped.
+- `Actions.answer` runs before anything else on every incoming text. Only `YES 1234` acts, on what was stored. Near misses get a hint. A text that holds the code never reaches the model.
+- One action at a time, 10 minutes, one use. 3 wrong codes cancel it, 6 in a day lock all actions until the next day. The code is hidden in the log.
+- SMS go only to saved contacts with a full number, never to short numbers. Texts that look like a one-time code are refused.
+- **Keep targetSdk below 37.** From 37 on, Android 17 holds back SMS that look like codes for three hours, which would include "YES 1234".
+
+## Notifications
+- Only from apps the owner picked. Bank, payment, authenticator and SMS apps cannot be picked. Android itself also hides codes from apps like this one.
+- `Secrets` hides a whole chat when any message in it looks like a code or a bank message, and the owner is told how many were left out. It hides too much on purpose. Add new wordings to `NoticesTest` first.
+- Tools marked `outside()` return text by other people. After one was used, tools marked `removes()` refuse to run in the same question.
+- Answers made with `personal()` tools are logged only as "(private answer, N characters)", and so are follow-ups.
+
+## Google Maps, as of 23 Dec 2026
+- Gemini's built-in `google_maps` tool. **The owner's key cannot use it** (same errors as Google Search), so places come from the web search.
+- English only. Its terms want each source shown with its name, the words "Google Maps" and a link, right after the text. An SMS answer does not do that yet. Decide on this before turning billing on.
+
+## Threats to design for
+- The sender of an SMS can be faked. Replies go only to the saved number, so a faked question leaks nothing, but a faked command could act.
+- Web pages, notifications, contacts and calendar entries can contain text aimed at the model.
+- Tool results only ever enter the conversation as tool results. `Links` stops a page from making the app open an address that carries data away.
+- So the app's code, not the prompt, must enforce confirmation and limits.

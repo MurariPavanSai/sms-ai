@@ -1,0 +1,205 @@
+# SMS AI
+
+**Carry a simple phone. Leave the smartphone at home. Still get answers.**
+
+SMS AI turns an Android phone you leave at home into an assistant you can text. Send it a question from any keypad phone, and it replies by SMS. It can search the web, check the weather, set reminders, find a contact, read your calendar, and tell you what is waiting on WhatsApp.
+
+The phone in your pocket needs no internet, no apps and no data plan. It only needs SMS.
+
+```
+You:    weather tomorrow
+Reply:  Tomorrow in Chennai: cloudy, 25 to 30 C, no rain expected.
+
+You:    remind me to call the bank tomorrow 10am
+Reply:  Reminder set for Thu 24 Dec 10:00 AM: call the bank.
+
+You:    text ravi im running late
+Reply:  Text YES 4821 within 10 min to SMS Ravi, +91 90000 00001: I'm running late
+You:    YES 4821
+Reply:  SMS sent to Ravi.
+```
+
+## Why this exists
+
+A smartphone is useful for a few minutes a day and distracting for hours. You open it to check the weather, and twenty minutes later you are still scrolling. The answer took five seconds. The rest was the phone.
+
+Many people try a simple phone and give up, because a few things are hard to live without: a quick search, directions, a reminder, a contact's number, knowing if someone important wrote.
+
+SMS AI separates the two. **You keep the answers and leave the feed behind.**
+
+- **You ask, it answers, and it stops.** There is nothing to scroll, no suggestions and no "you may also like".
+- **It never starts a conversation.** The only messages it sends on its own are reminders you asked for.
+- **Answers are short on purpose.** One or two SMS. Text `M` if you want more.
+- **Other people's messages wait until you ask.** "Any WhatsApp from Amma?" replaces checking the phone forty times.
+
+## Who it can help
+
+| Who | What changes for them |
+|---|---|
+| People who carry a second, simple phone | Leave the smartphone in a drawer during work, study, prayer, holidays or family time, and still reach what matters |
+| Feature phone users | Web search, weather and reminders on a phone that has no apps |
+| Parents and elders who find smartphones hard | They already know how to send an SMS. A family member sets up the Android phone once |
+| Students | Look up a fact without opening the phone that also holds every game and feed |
+| Places with weak mobile data | SMS often gets through where data does not. Only the phone at home needs internet |
+| Anyone with an old Android phone | It gets a second life as a home assistant instead of lying unused |
+
+## What it can do
+
+| Ask for | Example text |
+|---|---|
+| Web search, news, reviews, prices | `Doomsday review?` |
+| Reading a web page | `summarise example.com/article` |
+| Weather | `weather tomorrow` |
+| Places and directions | `good dosa place in Mylapore` |
+| Reminders, which survive a restart | `remind me in 20 min to check the stove` |
+| Notes | `note gas booking 12345`, later `what did I note about gas` |
+| Contacts | `Ravi number` |
+| Calendar | `what is on my calendar friday` |
+| Missed calls | `any missed calls` |
+| Home phone status | `battery?` |
+| Unread messages from apps you choose | `any whatsapp from Amma` |
+| SMS to a contact, with a YES code | `text ravi im late` |
+| Replying to a waiting message, with a YES code | `reply to Amma: reaching by 8` |
+| New calendar events, with a YES code | `add dentist friday 5pm` |
+
+**Short commands**
+
+| Text | Meaning |
+|---|---|
+| `M` | More of the last answer |
+| `N` | New conversation, forget the last one |
+| `+ question` | Use a stronger, slower model |
+| `++ question` | Use Claude (needs your own paid key) |
+| `YES 1234` / `NO` | Confirm or cancel an action |
+
+It replies in the language you write in. Scripts such as Tamil or Hindi fit fewer characters in an SMS, so those answers are shorter.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Keypad phone] -- SMS --> B[Android phone at home]
+    B --> C{SMS AI app}
+    C <--> D[Gemini decides what to look up]
+    C <--> E[Web, weather, places]
+    C <--> F[Reminders, notes, contacts, calendar, notifications]
+    C -- SMS --> A
+```
+
+1. The Android phone receives your SMS. Texts from any other number are ignored.
+2. The app gives the question to Gemini, together with a list of tools it may ask for.
+3. Gemini asks for tools, and the app runs them. At most 5 rounds and 60 seconds.
+4. The answer is cut to SMS length and sent back. If something fails, you get a short text that says so.
+
+There is no server in between. The app talks straight from your phone to the services you set up.
+
+## Set it up
+
+You need:
+
+- An Android phone with a SIM and an SMS plan, left at home on a charger with Wi-Fi
+- Any other phone that can send SMS
+- A free [Gemini key](https://aistudio.google.com/apikey), and a free [Tavily key](https://app.tavily.com) for web search
+- A computer to build the app once: JDK 17, and the Android command line tools with `platforms;android-36`, `build-tools;36.0.0` and `platform-tools`
+
+Build and install, with the Android phone on USB and USB debugging allowed:
+
+```bash
+export ANDROID_HOME=/path/to/android-sdk
+export JAVA_HOME=/path/to/jdk-17
+./build.sh key       # only once: creates your own signing key. Keep a copy of it
+./build.sh install
+```
+
+Then, in the app:
+
+1. Enter the number of your simple phone, both keys and your city, and tap **Save**.
+2. Tap **Allow SMS permission** and **Allow running in the background**.
+3. Switch on **Answer SMS from my keypad phone**.
+4. Under **Phone tools**, switch on only what you want. All of them are off at first, and each asks for its permission when you turn it on.
+5. Try a question in the **Ask here** box. It sends no SMS.
+
+If Android says "Restricted setting", open the app's settings, tap the three dots at the top right, and choose **Allow restricted settings**.
+
+## Safety
+
+Anyone can fake the sender of an SMS, and any web page or message can contain text written to trick an AI. So the limits are in the code, not in the instructions to the AI.
+
+- **Replies go only to your saved number.** A stranger who fakes your number gets nothing back.
+- **Nothing reaches other people without a code.** The app texts you the exact action and a random 4-digit code. It works once and for 10 minutes. The AI never sees it.
+- **Guessing does not work.** Three wrong codes cancel the action. Six in a day lock all actions until the next day.
+- **One-time codes and bank messages are left out.** Bank, payment, authenticator and SMS apps cannot be picked for reading at all. The filter hides too much rather than too little, but no filter is perfect.
+- **SMS go only to saved contacts** with a full phone number.
+- **Text from outside cannot delete anything.** After the app has read a web page or a message, it refuses to cancel reminders or delete notes in that same question.
+- **At most 90 SMS a day**, so a mistake cannot use up your plan.
+- The app makes no payments and changes no phone settings.
+
+## Privacy
+
+- Your keys, notes, reminders and settings stay on the Android phone. The app has no account and no tracking.
+- To answer, the app sends your question and what the tools found to Google Gemini. **On Gemini's free plan, Google may use that text to improve its products.** That includes messages, contacts or calendar entries you ask about. If you do not want this, leave those switches off or use a paid key.
+- Web searches go to Tavily, and weather requests to Open-Meteo.
+- SMS itself is not encrypted. Your mobile operator can read it. Do not text passwords.
+
+## What it costs
+
+The app is free. You pay your normal SMS rates for replies from the home phone. The free plans of Gemini and Tavily have been enough for one person so far, but both have limits, and those can change.
+
+## Status
+
+Version 1.4, in personal use on one phone with Android 17. It is built for Android 8 and newer, but other versions and phones are untested.
+
+| Part | State |
+|---|---|
+| Questions and answers by real SMS | Works. Most answers take 2 to 15 seconds |
+| Reminders | Tested with a real SMS. After a restart they are booked again |
+| Reading contacts, calendar, missed calls and notifications | Tested on the phone |
+| YES codes for replies and calendar events | Tested in the app's Ask here box |
+| `YES 1234` sent as a real SMS | **Not proven yet.** Newer Android versions can hold back SMS that look like codes |
+| SMS to a contact, and replying in WhatsApp itself | **Only tested with stand-ins so far** |
+
+Known limits:
+
+- One owner and one number per phone.
+- After a restart, the Android phone has to be unlocked once before the app works.
+- Places come from a web search on a free Gemini key, not from a live map. Check opening hours and distances.
+- AI makes mistakes. Do not rely on it for medical, legal, money or emergency matters. **For an emergency, call.**
+
+## Ideas that would add more value
+
+None of this is built yet. If you want to help, these would make life with a simple phone easier:
+
+- **A morning text.** Weather, first meeting and birthdays, once a day, only if you ask for it.
+- **Important people only.** One SMS when a person you chose writes, with quiet hours. Everyone else waits.
+- **Family mode.** A few trusted numbers on one home phone, each with their own notes and limits.
+- **Voice.** Call the home phone and speak, for people who find typing on keys hard.
+- **Buses and trains.** Live timings, which matter most to people without a map in their hand.
+- **More languages.** Tested short commands and answers in more Indian languages.
+- **Codes as words.** `YES MANGO` instead of `YES 4821`, if Android holds back codes.
+- **Install without a computer.** A ready-made app file, so a family member can set it up in minutes.
+
+A good test for any new idea: **does it give someone their answer and let them put the phone away?** If it gives them a reason to stay, it does not belong here.
+
+## For developers
+
+Plain Java, no libraries, no Gradle. `build.sh` calls the Android tools directly.
+
+```bash
+./build.sh           # build and sign out/SMS-AI.apk
+./build.sh test      # over 900 checks with a fake internet and a fake phone
+./build.sh install   # update the app on the USB phone and keep its data
+```
+
+The tests need the `org.json` library. The script looks for it in the Gradle cache. If it is not there, download a `json-*.jar` from [JSON-java](https://github.com/stleary/JSON-java) and set `JSON_JAR` to its path.
+
+| Folder | Contents |
+|---|---|
+| `src/com/murari/smsai/` | The app. Everything except the Android classes runs in plain Java tests |
+| `test/` | Test suites, and the fakes they use |
+| [`CLAUDE.md`](CLAUDE.md) | What each file does, API facts, and the rules that must not be broken |
+
+To add a tool, start with `Tool.java` and one of the short tools in `PhoneTools.java`. Anything that reaches other people has to go through `Actions.java`.
+
+## License
+
+No license has been chosen yet, so for now all rights are reserved.
