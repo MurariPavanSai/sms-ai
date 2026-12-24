@@ -8,9 +8,12 @@ abstract class Tool {
     /** What the model gets back, and a short note for the log. */
     static final class Out {
         final String text, via;
-        final boolean ends;   // the app answers the owner itself, so the model is not asked again
+        final boolean ends;     // the app answers the owner itself, so the model is not asked again
+        final boolean enough;   // the same, but only if nothing else was asked for at the same time. The text is what the owner gets
         Out(String text, String via) { this(text, via, false); }
-        Out(String text, String via, boolean ends) { this.text = text; this.via = via; this.ends = ends; }
+        Out(String text, String via, boolean ends) { this(text, via, ends, false); }
+        private Out(String text, String via, boolean ends, boolean enough) { this.text = text; this.via = via; this.ends = ends; this.enough = enough; }
+        static Out enough(String text, String via) { return new Out(text, via, false, true); }
     }
 
     /** A failure the model may be told about, so it can try something else. */
@@ -22,7 +25,7 @@ abstract class Tool {
 
     final String name, description;
     final JSONObject parameters;
-    boolean outside, personal, removes;
+    boolean outside, personal, removes, plans, looks;
 
     /** Returns text written by other people. */
     Tool outside() { outside = true; return this; }
@@ -30,6 +33,10 @@ abstract class Tool {
     Tool personal() { personal = true; return this; }
     /** Deletes something. Not allowed once text from outside was read, because that text could have asked for it. */
     Tool removes() { removes = true; return this; }
+    /** Books work for later. Not allowed once text from outside was read, because that text could have asked for it. */
+    Tool plans() { plans = true; return this; }
+    /** Only looks something up, so a task may use it while nobody is watching. Tools without this mark are never given to a task. */
+    Tool looks() { looks = true; return this; }
 
     /** params: name, description, name, description... The first `required` of them must be given. */
     Tool(String name, String description, int required, String... params) {

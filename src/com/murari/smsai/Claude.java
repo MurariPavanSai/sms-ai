@@ -43,6 +43,8 @@ final class Claude implements Agent.Chat {
         return new Agent.Turn(text.toString().trim(), calls, MODEL);
     }
 
+    @Override public void push(String text) throws Exception { messages.put(new JSONObject().put("role", "user").put("content", text)); }
+
     @Override public void add(List<Agent.Result> done) throws Exception {
         JSONArray content = new JSONArray();
         for (Agent.Result r : done) content.put(new JSONObject().put("type", "tool_result").put("tool_use_id", r.call.id).put("content", r.text).put("is_error", r.error));

@@ -83,7 +83,7 @@ final class Prefs implements Brain.Store {
         }
     }
     String logText() { return p.getString("log", ""); }
-    void clearLog() { p.edit().remove("log").apply(); }
+    void clearLog() { p.edit().remove("log").apply(); Reminders.forgetEnded(this); }
 
     Brain brain(Context c) { return new Brain(new Net(), this, new AndroidPhone(c, this), get(GEMINI), get(TAVILY), get(CLAUDE), get(CITY)); }
 }

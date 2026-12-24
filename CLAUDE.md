@@ -20,7 +20,10 @@ Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone 
 | `ActionTools.java` | Reads notifications, and prepares SMS, replies and events. It never acts itself |
 | `Secrets.java` | Recognises one-time codes and bank messages, and apps that may never be read |
 | `NoticeListener.java` | Android's notification access. Asks for the list when needed, stores nothing |
-| `Reminders.java`, `ReminderAlarm.java` | The saved list, and the alarm that texts due reminders and books the next one |
+| `Reminders.java`, `ReminderAlarm.java` | The one saved list of reminders and tasks, and the alarm that texts due reminders, starts due tasks and books the next one |
+| `Every.java` | Rules for repeating, such as `12345 07:00` or `M15 09:30` |
+| `Tasks.java`, `TaskJob.java` | The tools that start tasks, their limits, prompts and confirmations, what is running now, and the job that runs one task |
+| `Handover.java` | What a caller may pass on: a text to the owner, or a request that is handled like an SMS |
 | `ReadPage.java`, `Links.java` | Opens a page and returns its text. Only links from the owner or from search results of the same question |
 | `Weather.java` | Open-Meteo, no key. Remembers up to 10 places |
 | `Http.java`, `Net.java` | The internet, as an interface and for real. GET is https only and refuses home-network addresses |
@@ -31,9 +34,9 @@ Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone 
 | `VoiceReady.java` | The helper reports that it started or stopped |
 | `voice/CallHelper.java`, `voice/Guard.java` | The helper, run as the shell user, and its microphone safeguard. Not part of the app |
 | `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, switch for voice calls, "Ask here" test box, key test, log |
-| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, `AnywhereTest`, with the fake internet and phone in `Fake.java` |
+| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `TasksTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, `AnywhereTest`, with the fake internet and phone in `Fake.java` |
 
-Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, VoiceService, VoiceReady, Speech, CallHelper and the other Android classes has no Android imports, so it runs in plain JVM tests.
+Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, TaskJob, VoiceService, VoiceReady, Speech, CallHelper and the other Android classes has no Android imports, so it runs in plain JVM tests.
 
 ## Building
 - SDK (platform android-36, build-tools 36.0.0, adb) and JDK 17. `build.sh` looks in the usual places on macOS and Linux, or uses `ANDROID_HOME` and `JAVA_HOME`.
@@ -49,19 +52,33 @@ Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, Voice
 - The package name `com.murari.smsai` has to stay. Another name is another app to Android, and everyone would lose their keys and settings.
 - `AnywhereTest` checks all of this in a time zone far from the author's.
 
-## Current behaviour (1.7)
+## Current behaviour (1.8)
 - The model asks for tools itself (function calling, `store: false`, history resent). There is no separate "should I search?" call.
 - If the AI fails after a tool worked, the raw result is sent. A reply always goes out.
-- Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key).
+- Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key), `TASKS`, `STOP 2`. `TASKS` and `STOP` work without the AI.
 - Replies: 300 characters (2 SMS), or 130 if any character is outside the basic SMS alphabet (`NOT_BASIC`). `toSmsText` swaps characters such as the rupee sign and curly quotes that would force the 70-character encoding.
 - The log shows every tool with its time and source, then the total, the steps and the model. It never shows what a phone tool returned.
 
 ## Phone tools
 - All switches are off at first. A tool is offered to the model only while its switch is on and Android's permission is there. The prompt names what is off.
 - Only one alarm is booked, for the next reminder. `ReminderAlarm.check` runs on the alarm, after a restart or update, on a clock change and when the app opens. After a restart it needs the phone to be unlocked once, because the saved list is encrypted until then.
-- A reminder is taken off the list before it is sent, so it can never go out twice. Over 10 minutes late it says so, over a day late it is dropped. Reminders count towards the 90 SMS a day. At most 50 reminders and 200 notes.
+- A reminder is taken off the list before it is sent, so it can never go out twice. Over 10 minutes late it says so, over a day late it is dropped. Reminders count towards the 90 SMS a day. At most 50 entries in the list, 10 of them tasks, and 200 notes.
+- A repeating reminder is moved to its next time before it is sent. After days switched off, only one late SMS goes out.
 - Calendar: only visible calendars, no declined or cancelled events, never the description. All-day events are stored in UTC.
 - Contacts need at least two letters, so nobody can ask for the whole address book.
+
+## Tasks
+- Way: tool -> `Reminders` list -> alarm -> `TaskJob` -> `Brain.work(id)` -> SMS. Kinds: RESEARCH, LOOKUP, WATCH.
+- **A task works while nobody watches, so it may only look things up.** It gets the web tools and those marked `looks()`. RESEARCH gets only the web tools. Never mark a tool `looks()` that sends, saves, changes or deletes something.
+- Tools marked `plans()` refuse to run after text from outside was read in the same question, so a page cannot plant a task that lasts. `start_research` is not marked, because it ends after one run and has no private tools.
+- Limits: 5 researches a day, 3 watches, 10 tasks, 4 checks a day. `Agent.Limits` holds rounds, calls and time for each kind.
+- Quick models stop after one search if you let them (seen live). `Limits.least` sends them back up to three times until they made 8 look-ups and opened a page.
+- The second look (`Brain.investigate`) is made for RESEARCH, and for a WATCH that says yes. If it fails for a WATCH, nothing is sent and it checks again later. **It never uses `gemini-4-hydrogen`:** a free key gets 20 requests a day for it (429 seen 24 Dec 2026), and they belong to the owner's `+`.
+- Failures: up to 3 tries, 6 for a WATCH, then the owner is told. More than 6 hours late, a repeating task says that it was missed.
+- Every task has to be visible on the screen and have a Stop button. `Tasks.RUNNING` holds what runs now. While something runs, only the text on the screen changes. Drawing the buttons again every second made taps on Stop get lost.
+- Stop has to end the work, not only hide it: `Brain.whileListed` refuses the internet to a task that is no longer in the list. Before that, a stopped research went on for 42 seconds. The screen shows "is stopping" until it has ended.
+- Numbers go from 1 to 99 and are not used again at once, so `STOP 2` cannot hit a newer task.
+- Only texts the owner typed may contain links to open (`typed`). Results of tasks and requests from calls do not count.
 
 ## Where the time goes
 It is the Gemini calls (about 90% of the time), not the search or the network. Gemini calls took 1 to 10 s and sometimes hung.
@@ -109,7 +126,8 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 - **Hearing:** one `AudioRecord`, source VOICE_CALL, 16 kHz stereo. Left is what leaves this phone, right is the caller. **Never open a second call recording:** only the first gets sound, the other is silent without an error. That once made the safeguard useless while its code looked right.
 - **Microphone:** `AudioSystem.setParameters("device_mute=true;direction=tx")` mutes the microphone alone. Android's own mute would silence the AI as well (reported for Qualcomm phones, not tried here). It is repeated every second, and undone only after the call is over.
 - **Safeguard:** `Guard` listens to the left channel while the AI is silent. Half a second of sound there ends the call. **Automatic answering must never work without the mute and this check:** a faked number could otherwise listen to the room. After a change here, repeat the real test: break the mute on purpose, talk in the room, and see the call end.
-- Voice gets only `web_search`, weather and places. Never phone tools: a number can be faked, and there is no code to confirm with (key presses do not arrive as sound).
+- Voice gets `web_search`, weather, places and the two tools of `Handover`. **A caller may pass something on, but never hears anything private:** a number can be faked, and there is no code to confirm with (key presses do not arrive as sound). `Handover` returns only "passed on".
+- A request from a call goes through `Brain.replyToCall`: never a command, never a YES, no deleting (`Agent.calledIn`), no links. At most 3 a call and 10 a day.
 - The voice starts with the English of the phone's country (`Live.accent`), then follows the caller's language.
 - Gemini Live: `gemini-live-1`, then `gemini-4-live`, `gemini-3.8-live`. WebSocket `BidiGenerateContent`, key in the `x-goog-api-key` header, 16 kHz in, 24 kHz out, sessions of at most 15 minutes. Free on the free plan. Paid: about $0.005 a minute in and $0.018 out. Checked 24 Dec 2026.
 - Test without a call: `adb shell "CLASSPATH=/data/local/tmp/smsai-voice.jar app_process / CallHelper test FILE.wav"` (16 kHz mono), or `CallHelper fail` for the error message. The helper's log is `/data/local/tmp/smsai-voice.log`. It never contains what was said in a real call.

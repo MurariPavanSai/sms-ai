@@ -40,7 +40,10 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     private static final int PART = 100;   // permission requests for phone tools start here
     private Prefs prefs;
     private SharedPreferences raw;
-    private LinearLayout page;
+    private LinearLayout page, tasks;
+    private String shown = "";   // what the list of tasks shows now, so it is only drawn again when something changed
+    private final Runnable tick = this::showTasks;
+    private final List<TextView> taskLines = new ArrayList<>();
     private TextView status, voiceStatus, testResult, log;
     private Switch power, voice;
     private Button allowSms, allowBattery, tryButton, testKey, pickApps;
@@ -77,6 +80,11 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         city = field("Your city and country (for weather and places)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, Prefs.CITY, "For example Paris, France");
         button("Save", v -> { if (save()) toast("Saved"); });
 
+        heading("Tasks and reminders");
+        tasks = new LinearLayout(this);
+        tasks.setOrientation(LinearLayout.VERTICAL);
+        page.addView(tasks, wide());
+
         heading("Phone tools");
         text("Each one works only while its switch is on. What it finds is sent to Gemini to write the answer. On the free plan, Google may use that to improve its products.", 14);
         for (Phone.Part part : Phone.Part.values()) {
@@ -93,7 +101,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
 
         heading("Voice calls");
         text("Call this phone from your keypad phone and talk to Gemini. Only your saved number is answered, after about 3 seconds. Pick up sooner to take the call yourself.\n\n"
-                + "On a call it can search the web and look up weather and places. Messages, contacts and everything else private stay on SMS, because a caller's number can be faked. On the free plan, Google may use what is said to improve its products.", 14);
+                + "On a call it can search the web and look up weather and places. With Tasks switched on above, you can also ask it to research something, remind you or text someone: the result, or the code to confirm, comes by SMS. Nothing private is said on a call, because a caller's number can be faked. On the free plan, Google may use what is said to improve its products.", 14);
         voice = new Switch(this);
         voice.setText("Answer calls from my keypad phone");
         voice.setTextSize(17);
@@ -142,7 +150,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         }
         prefs.setOn(part, on);
         if (on && part.notifications && prefs.noticeApps().isEmpty()) chooseApps();
-        if (part == Phone.Part.REMINDERS) ReminderAlarm.check(this);
+        if (part == Phone.Part.REMINDERS || part == Phone.Part.TASKS) ReminderAlarm.check(this);
         refresh();
     }
 
@@ -202,7 +210,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         ReminderAlarm.check(this);
         refresh();
     }
-    @Override protected void onPause() { raw.unregisterOnSharedPreferenceChangeListener(this); super.onPause(); }
+    @Override protected void onPause() { raw.unregisterOnSharedPreferenceChangeListener(this); tasks.removeCallbacks(tick); super.onPause(); }
     @Override protected void onDestroy() { worker.shutdown(); super.onDestroy(); }
     @Override public void onSharedPreferenceChanged(SharedPreferences s, String key) { runOnUiThread(this::refresh); }
     @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
@@ -238,8 +246,76 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         voiceStatus.setText(!prefs.voice() ? "Off. Calls ring as usual."
                 : prefs.helperRunning(this) ? "On. Waiting for a call from " + prefs.get(Prefs.PHONE) + ". Used today: " + (prefs.voiceSecondsToday() + 59) / 60 + " of " + Live.DAILY_SECONDS / 60 + " minutes."
                 : "On, but the helper is not running, so calls ring as usual. It has to be started after each restart: connect this phone to a computer with this project and run ./build.sh voice, as the README explains");
+        showTasks();
         String l = prefs.logText();
         log.setText(l.isEmpty() ? "Nothing yet." : l);
+    }
+
+    /** Everything that runs, waits or has just ended. While something runs, its text changes every second. The buttons stay, so that no tap on Stop gets lost. */
+    private void showTasks() {
+        tasks.removeCallbacks(tick);
+        Reminders list = new Reminders(prefs, new AndroidPhone(this, prefs));
+        List<Reminders.Item> all = list.all();
+        List<String[]> ended = list.ended();
+        List<String> lines = new ArrayList<>();
+        boolean running = false;
+        for (Reminders.Item i : all) {
+            Tasks.Run run = Tasks.RUNNING.get(i.id);
+            running |= run != null;
+            lines.add(describe(i, run));
+        }
+        List<String> stopping = new ArrayList<>();
+        for (Integer id : Tasks.RUNNING.keySet()) if (list.find(id) == null) stopping.add("#" + id + " is stopping. Nothing will be sent.");
+        running |= !stopping.isEmpty();
+        StringBuilder rows = new StringBuilder(stopping.toString());
+        for (Reminders.Item i : all) rows.append(i.id).append(' ').append(i.text).append('\n');
+        for (String[] e : ended) rows.append(e[0]).append(e[1]).append('\n');
+        String now = rows.toString();
+        if (running) tasks.postDelayed(tick, 1000);
+        if (now.equals(shown)) {
+            for (int n = 0; n < all.size(); n++) if (!lines.get(n).contentEquals(taskLines.get(n).getText())) taskLines.get(n).setText(lines.get(n));
+            return;
+        }
+        shown = now;
+        tasks.removeAllViews();
+        taskLines.clear();
+        for (String s : stopping) tasks.addView(line(s), wide());
+        if (all.isEmpty() && stopping.isEmpty()) tasks.addView(line("Nothing is planned or running. Text for example: research the best phone under 200, or: every day 7am weather."), wide());
+        for (int n = 0; n < all.size(); n++) {
+            Reminders.Item i = all.get(n);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            taskLines.add(line(lines.get(n)));
+            row.addView(taskLines.get(n), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button stop = new Button(this);
+            stop.setText("Stop");
+            stop.setAllCaps(false);
+            stop.setContentDescription("Stop number " + i.id);
+            stop.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Stop this?").setMessage(i.line()).setNegativeButton("Keep it", null)
+                    .setPositiveButton("Stop", (d, w) -> {
+                        try { if (list.remove(i.id)) prefs.log("#" + i.id + " was stopped on this screen"); } catch (Exception e) { toast("Could not stop it"); }
+                        refresh();
+                    }).show());
+            row.addView(stop);
+            tasks.addView(row, wide());
+        }
+        for (int n = 0; n < ended.size(); n++) tasks.addView(line((n == 0 ? "Ended:\n" : "") + ended.get(n)[0] + "\n" + ended.get(n)[1]), wide());
+    }
+
+    private String describe(Reminders.Item i, Tasks.Run run) {
+        boolean on = prefs.enabled() && prefs.isOn(i.task() ? Phone.Part.TASKS : Phone.Part.REMINDERS);
+        String state = run != null ? "RUNNING for " + (System.currentTimeMillis() - run.since) / 1000 + " s, last step: " + run.step
+                : !on ? "Paused, because it is switched off"
+                : i.at <= System.currentTimeMillis() ? "Starting, or waiting for internet" : (i.task() ? "Next run: " : "Next SMS: ") + Reminders.when(i.at);
+        return i.line() + "\n" + state + (i.last.isEmpty() ? "" : "\nLast time: " + i.last);
+    }
+
+    private TextView line(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(15);
+        t.setPadding(0, dp(6), dp(8), dp(6));
+        return t;
     }
 
     private boolean ready() {

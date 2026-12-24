@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.murari.smsai" android:versionCode="9" android:versionName="1.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.murari.smsai" android:versionCode="10" android:versionName="1.8">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -55,6 +55,7 @@
             </intent-filter>
         </service>
         <service android:name=".AnswerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".TaskJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Only a helper started over USB holds this permission. Android never gives it to an ordinary app -->
         <service android:name=".VoiceService" android:exported="true" android:permission="android.permission.CALL_AUDIO_INTERCEPTION" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Connects a phone call from the owner to an AI voice" />

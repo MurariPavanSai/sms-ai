@@ -18,13 +18,20 @@ final class Gemini implements Agent.Chat {
     // Tried left to right: if one is out of free quota, stuck or retired, the next is used.
     static final String[] FAST = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"};
     static final String[] STRONG = {"gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"};
+    /** For tasks, which nobody is waiting for: the quick models, which have the most free requests, but they may think longer. */
+    static final String[] THOROUGH = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"};
+    /**
+     * For the second look at a task. No quick model, because one of those wrote the draft. Only if it stays busy, two others look at it.
+     * Never gemini-4-hydrogen: a free key gets 20 requests a day for it, and those belong to the owner's "+" questions.
+     */
+    static final String[] REVIEW = {"gemini-3.8-flash"}, REVIEW_LAST = {"gemini-3.1-flash-lite", "gemini-3.5-flash-lite"};
     private static final String URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
     static final long PATIENCE_MS = 5_000, STRONG_PATIENCE_MS = 15_000;
 
     private final Http http; private final Brain.Store store;
     private final String key, system, question;
-    private final boolean strong; private final long patienceMs;
+    private final boolean strong, once; private final long patienceMs;
     private final List<String> models;   // the one that answered last comes first; refused ones are taken out
     private final JSONArray tools = new JSONArray();
     private final StringBuilder results = new StringBuilder();
@@ -41,7 +48,8 @@ final class Gemini implements Agent.Chat {
     Gemini(Http http, Brain.Store store, String key, String[] models, String system, String question, List<Tool> tools, long patienceMs) throws Exception {
         this.http = http; this.store = store; this.key = key; this.system = system; this.question = question;
         this.models = new ArrayList<>(java.util.Arrays.asList(models));
-        this.strong = models == STRONG;
+        this.once = models == REVIEW;   // asked again later instead, see Brain
+        this.strong = models == STRONG || models == THOROUGH || models == REVIEW || models == REVIEW_LAST;
         this.patienceMs = patienceMs;
         for (Tool t : tools) this.tools.put(new JSONObject().put("type", "function").put("name", t.name).put("description", t.description).put("parameters", t.parameters));
     }
@@ -52,7 +60,7 @@ final class Gemini implements Agent.Chat {
      */
     @Override public Agent.Turn next(boolean mayUseTools, long deadline) throws Exception {
         List<String> waiting = new ArrayList<>(models);
-        waiting.addAll(models);
+        if (!once) waiting.addAll(models);
         java.util.Set<String> asked = new java.util.HashSet<>(models.subList(0, 1));
         List<Attempt> running = new ArrayList<>();
         BlockingQueue<Attempt> finished = new LinkedBlockingQueue<>();
@@ -139,6 +147,11 @@ final class Gemini implements Agent.Chat {
                     .put("is_error", r.error).put("result", textBlocks(r.text)));
             results.append(r.call.name).append(' ').append(r.call.args).append(": ").append(r.text).append('\n');
         }
+    }
+
+    @Override public void push(String text) throws Exception {
+        history.put(userInput(text));
+        results.append(text).append('\n');
     }
 
     /** Sends one request. A refused key always comes back as code 401. */

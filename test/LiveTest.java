@@ -54,7 +54,7 @@ public class LiveTest extends Fake {
                 Gemini g = new Gemini(); wires.add(g);
                 if (wires.size() <= refuse) { g.why = "1011 quota"; g.toApp.add("END"); } else g.toApp.add("{\"setupComplete\":{}}");
                 return g;
-            }, net, ear, key, "Lisbon, Portugal", tools != null ? tools : Live.tools(net, net, "k", "tav", "Lisbon, Portugal"));
+            }, net, ear, key, "Lisbon, Portugal", tools != null ? tools : Live.tools(net, net, "k", "tav", "Lisbon, Portugal", null));
             thread = new Thread(() -> last = live.run());
             thread.start();
             live.answered();
@@ -64,7 +64,7 @@ public class LiveTest extends Fake {
     }
 
     public static void main(String[] a) throws Exception {
-        whoIsAnswered(); pickingUp(); sound(); conversation(); toolsOnACall(); failures(); handshake(); frames();
+        whoIsAnswered(); pickingUp(); sound(); conversation(); toolsOnACall(); handover(); failures(); handshake(); frames();
         done("LiveTest");
     }
 
@@ -165,7 +165,7 @@ public class LiveTest extends Fake {
                 return url.contains("geocoding") ? ok("{\"results\":[{\"name\":\"Lisbon\",\"admin1\":\"Lisboa\",\"country\":\"Portugal\",\"latitude\":13,\"longitude\":80,\"feature_code\":\"PPLA\"}]}") : new Http.Response(500, "secret page"); }
         };
         net.on.addAll(java.util.EnumSet.allOf(Phone.Part.class));
-        List<String> names = new ArrayList<>(); for (Tool t : Live.tools(net, net, "k", "tav", "Lisbon")) { names.add(t.name); check(!t.personal && !t.removes, t.name + " must not be personal"); }
+        List<String> names = new ArrayList<>(); for (Tool t : Live.tools(net, net, "k", "tav", "Lisbon", null)) { names.add(t.name); check(!t.personal && !t.removes, t.name + " must not be personal"); }
         same(names.toString(), "[web_search, weather, places_and_directions]");
         Talk t = new Talk(net, "k", 0, null); same(t.ear.next(), "ready gemini-live-1");
         JSONArray offered = t.gemini().next().getJSONObject("setup").getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations");
@@ -199,6 +199,30 @@ public class LiveTest extends Fake {
         r = next(t.gemini(), "toolResponse"); lacks(r.toString(), "private detail"); has(r.toString(), "It failed");
         lacks(t.net.notes.toString(), "private detail"); has(t.net.notes.toString(), "Voice tool good");
         t.end();
+    }
+
+    /** A caller can pass requests on, but hears nothing of what comes out of them. */
+    static void handover() throws Exception {
+        LiveTest net = new LiveTest(); net.on.addAll(java.util.EnumSet.allOf(Phone.Part.class));
+        List<String> out = Collections.synchronizedList(new ArrayList<>());
+        Handover.Desk desk = new Handover.Desk() { public void text(String s) { out.add("sms " + s); } public void ask(String r) { out.add("ask " + r); } };
+        List<Tool> tools = Live.tools(net, net, "k", "tav", "Lisbon", desk); StringBuilder names = new StringBuilder();
+        for (Tool t : tools) { names.append(t.name).append(' '); check(!t.personal && !t.removes, t.name); }
+        same(names.toString(), "web_search weather places_and_directions text_to_caller do_by_text ");
+        Talk t = new Talk(net, "k", 0, tools); same(t.ear.next(), "ready gemini-live-1");
+        String setup = t.gemini().next().getJSONObject("setup").toString(); has(setup, "pass a request on with do_by_text"); lacks(setup, "works only by SMS to this number");
+        t.gemini().call("h1", "do_by_text", new JSONObject().put("request", "text Ravi that I am late"));
+        String r = next(t.gemini(), "toolResponse").toString(); has(r, "You will not learn the result"); same(out.toString(), "[ask text Ravi that I am late]");
+        t.gemini().call("h2", "do_by_text", new JSONObject().put("request", "text Ravi that I am late")); next(t.gemini(), "toolResponse"); same(out.size(), 1);   // the same request twice goes on once
+        t.gemini().call("h3", "text_to_caller", new JSONObject().put("text", "**Caf\u00e9 Lua**, Rua Um 5 " + big(400))); next(t.gemini(), "toolResponse"); check(out.get(1).startsWith("sms From your call: Caf\u00e9 Lua, Rua Um 5") && out.get(1).length() == 304, out.get(1));
+        t.gemini().call("h4", "do_by_text", new JSONObject()); has(next(t.gemini(), "toolResponse").toString(), "Missing request");
+        t.gemini().call("h5", "do_by_text", new JSONObject().put("request", "three")); next(t.gemini(), "toolResponse"); t.gemini().call("h6", "do_by_text", new JSONObject().put("request", "four")); has(next(t.gemini(), "toolResponse").toString(), "3 requests in one call"); same(out.size(), 3);
+        lacks(net.notes.toString(), "Ravi"); lacks(net.notes.toString(), "Lua"); same(net.asked.toString(), "[]"); t.end();
+        // ten a day, over all calls, and again the next day
+        out.clear(); for (int call = 0; call < 5; call++) for (Tool x : new Handover(net, desk).tools()) for (int i = 0; i < 2; i++) try { x.run(new JSONObject().put("text", call + "/" + i).put("request", call + "." + i), 0); } catch (Tool.Problem e) { has(e.getMessage(), "limit"); }
+        same(out.size(), 7); net.remember("handedOver", "{\"day\":\"20200101\",\"n\":10}"); new Handover(net, desk).tools().get(1).run(new JSONObject().put("request", "new day"), 0); same(out.size(), 8);
+        Handover broken = new Handover(net, new Handover.Desk() { public void text(String s) throws Exception { throw new Tool.Problem("Not sent"); } public void ask(String r2) { } });
+        String said = ""; try { broken.tools().get(0).run(new JSONObject().put("text", "x"), 0); } catch (Tool.Problem e) { said = e.getMessage(); } same(said, "Not sent");
     }
 
     static void failures() throws Exception {

@@ -23,6 +23,6 @@ public final class SmsReceiver extends BroadcastReceiver {
         int sim = i.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", i.getIntExtra("subscription", -1));
         p.setLastSim(sim);
         p.log("Received: " + Actions.hideCode(text.toString()));
-        AnswerJob.enqueue(c, text.toString(), sim);
+        AnswerJob.enqueue(c, text.toString(), sim, false);
     }
 }

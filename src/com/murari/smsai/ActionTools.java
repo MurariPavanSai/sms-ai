@@ -18,7 +18,7 @@ import org.json.JSONObject;
 final class ActionTools {
     static List<Tool> all(Phone phone, Actions actions) {
         List<Tool> t = new ArrayList<>();
-        if (phone.on(Phone.Part.NOTIFICATIONS)) t.add(notifications(phone).outside().personal());
+        if (phone.on(Phone.Part.NOTIFICATIONS)) t.add(notifications(phone).outside().personal().looks());
         if (phone.on(Phone.Part.REPLY)) t.add(reply(phone, actions).personal());
         if (phone.on(Phone.Part.ADD_EVENT)) t.add(addEvent(actions).personal());
         if (phone.on(Phone.Part.SEND_SMS)) t.add(sendSms(phone, actions).personal());

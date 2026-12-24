@@ -74,7 +74,7 @@ public final class VoiceService extends Service {
                 @Override public void play(byte[] sound) throws IOException { send(out, 'A', sound); }
                 @Override public void hush() throws IOException { send(out, 'F', new byte[0]); }
                 @Override public void words(boolean caller, String text) throws IOException { send(out, caller ? 'Q' : 'W', text.getBytes(StandardCharsets.UTF_8)); }
-            }, p.get(Prefs.GEMINI), p.get(Prefs.CITY), Live.tools(new Net(), p, p.get(Prefs.GEMINI), p.get(Prefs.TAVILY), p.get(Prefs.CITY)));
+            }, p.get(Prefs.GEMINI), p.get(Prefs.CITY), Live.tools(new Net(), p, p.get(Prefs.GEMINI), p.get(Prefs.TAVILY), p.get(Prefs.CITY), desk(p, test != null)));
             Thread ears = new Thread(() -> {
                 try {
                     while (true) {
@@ -101,6 +101,21 @@ public final class VoiceService extends Service {
                 p.log("Voice call ended after " + Agent.sec(took));
             } else p.log("Voice call was not picked up by the app");
         }
+    }
+
+    /** Requests from a call go on by SMS, to the saved number only. Null while answering SMS or the tasks are switched off, and in a test, where nobody has called. */
+    private Handover.Desk desk(Prefs p, boolean test) {
+        if (test || !p.enabled() || !new AndroidPhone(this, p).on(Phone.Part.TASKS)) return null;
+        return new Handover.Desk() {
+            @Override public void text(String sms) throws Tool.Problem {
+                if (p.smsUsedToday() + 2 > Prefs.DAILY_SMS_CAP) throw new Tool.Problem("Not sent: today's limit of SMS is used up.");
+                SmsSender.send(VoiceService.this, p, p.get(Prefs.PHONE), sms, p.lastSim(), "(from the call, " + sms.length() + " characters)");
+            }
+            @Override public void ask(String request) {
+                p.log("Request from a call, " + request.length() + " characters. The answer goes out by SMS");
+                AnswerJob.enqueue(VoiceService.this, request, p.lastSim(), true);
+            }
+        };
     }
 
     private static byte[] read(DataInputStream in) throws IOException {

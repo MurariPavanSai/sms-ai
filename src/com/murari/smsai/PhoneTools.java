@@ -21,15 +21,18 @@ final class PhoneTools {
     private static final long DAY = 24 * 3600_000L;
     private static final int MAX_NOTES = 200, MAX_NOTE = 500;
     private static final Object NOTES_LOCK = new Object();
+    static final String REPEAT = "Only if it repeats: daily, weekdays, weekends, weekly, monthly, or days such as mon,thu. Leave out for once.";
 
     static List<Tool> all(Phone phone, Brain.Store store, Actions actions) {
         List<Tool> t = new ArrayList<>();
-        if (phone.on(Phone.Part.REMINDERS)) { t.add(setReminder(phone, store)); t.add(listReminders(phone, store)); t.add(cancelReminder(phone, store).removes()); }
-        if (phone.on(Phone.Part.NOTES)) { t.add(saveNote(store)); t.add(listNotes(store)); t.add(deleteNote(store).removes()); }
-        if (phone.on(Phone.Part.STATUS)) t.add(status(phone));
+        if (phone.on(Phone.Part.REMINDERS)) t.add(setReminder(phone, store));
+        if (phone.on(Phone.Part.TASKS)) t.addAll(Tasks.tools(phone, store));
+        if (phone.on(Phone.Part.REMINDERS) || phone.on(Phone.Part.TASKS)) { t.add(listReminders(phone, store).looks()); t.add(cancelReminder(phone, store).removes()); }
+        if (phone.on(Phone.Part.NOTES)) { t.add(saveNote(store)); t.add(listNotes(store).looks()); t.add(deleteNote(store).removes()); }
+        if (phone.on(Phone.Part.STATUS)) t.add(status(phone).looks());
         if (phone.on(Phone.Part.CONTACTS)) t.add(findContact(phone).outside().personal());
-        if (phone.on(Phone.Part.CALENDAR)) t.add(readCalendar(phone).outside().personal());
-        if (phone.on(Phone.Part.CALLS)) t.add(missedCalls(phone).outside().personal());
+        if (phone.on(Phone.Part.CALENDAR)) t.add(readCalendar(phone).outside().personal().looks());
+        if (phone.on(Phone.Part.CALLS)) t.add(missedCalls(phone).outside().personal().looks());
         t.addAll(ActionTools.all(phone, actions));
         return t;
     }
@@ -38,19 +41,28 @@ final class PhoneTools {
         return new Tool("set_reminder", "Texts the user at a given time. Give either at or in_minutes. If they gave no time at all, do not guess: ask when.", 1,
                 "text", "What to remind them of, in their words, without the time.",
                 "at", "Local date and time as yyyy-MM-dd HH:mm, 24-hour clock. For a time without a day, use the next time it occurs.",
-                "in_minutes", "For 'in 20 minutes' or 'in 2 hours': the number of minutes from now.") {
+                "in_minutes", "For 'in 20 minutes' or 'in 2 hours': the number of minutes from now.",
+                "repeat", REPEAT) {
             @Override Out run(JSONObject args, long deadline) throws Exception {
                 String text = Brain.shorten(need(args, "text").replaceAll("\\s+", " "), 250);
                 long now = System.currentTimeMillis(), at = time(args, now);
-                if (at <= now) throw new Problem("That time has already passed. It is now " + Reminders.when(now) + ".");
-                if (at > now + 366 * DAY) throw new Problem("That is more than a year away. Reminders can be at most a year ahead.");
-                Reminders.Item i = new Reminders(store, phone).add(text, at);
-                return new Out("Done. Reminder #" + i.id + " is set for " + Reminders.when(at) + ": " + text + ". Tell the user this day and time.", "this phone");
+                String every = Every.rule(args.optString("repeat", ""), at);
+                at = first(at, every, now);
+                Reminders.Item i = new Reminders(store, phone).add(Reminders.Kind.REMIND, text, at, every, 0);
+                return new Out("Done. Reminder #" + i.id + " is set for " + (every.isEmpty() ? Reminders.when(at) : Every.words(every) + ", first on " + Reminders.day(at)) + ": " + text + ". Tell the user this day and time.", "this phone");
             }
         };
     }
 
-    private static long time(JSONObject args, long now) throws Tool.Problem {
+    /** Checks the time. If it repeats, this is the next time that fits, whatever day was given. */
+    static long first(long at, String every, long now) throws Tool.Problem {
+        if (!every.isEmpty()) return Every.next(every, Math.max(now, Math.min(at, now + 366 * DAY) - 1));
+        if (at <= now) throw new Tool.Problem("That time has already passed. It is now " + Reminders.when(now) + ".");
+        if (at > now + 366 * DAY) throw new Tool.Problem("That is more than a year away. It can be at most a year ahead.");
+        return at;
+    }
+
+    static long time(JSONObject args, long now) throws Tool.Problem {
         String minutes = args.optString("in_minutes", "").trim(), at = args.optString("at", "").trim();
         try {
             if (!minutes.isEmpty()) return now + Math.round(Double.parseDouble(minutes) * 60_000);
@@ -63,23 +75,23 @@ final class PhoneTools {
     }
 
     private static Tool listReminders(Phone phone, Brain.Store store) {
-        return new Tool("list_reminders", "Lists the reminders that are still to come.", 0) {
+        return new Tool("list_reminders", "Lists the reminders and tasks that are still to come, with their numbers.", 0) {
             @Override Out run(JSONObject args, long deadline) {
                 StringBuilder b = new StringBuilder();
                 for (Reminders.Item i : new Reminders(store, phone).all()) b.append(i.line()).append('\n');
-                return new Out(b.length() == 0 ? "There are no reminders." : b.toString(), "this phone");
+                return new Out(b.length() == 0 ? "There are no reminders or tasks." : b.toString(), "this phone");
             }
         };
     }
 
     private static Tool cancelReminder(Phone phone, Brain.Store store) {
-        return new Tool("cancel_reminder", "Cancels one reminder.", 1, "which", "Its number, such as 3, or words from its text.") {
+        return new Tool("cancel_reminder", "Cancels one reminder or task.", 1, "which", "Its number, such as 3, or words from its text.") {
             @Override Out run(JSONObject args, long deadline) throws Exception {
                 String which = need(args, "which").toLowerCase(Locale.ROOT).replaceFirst("^#", "");
                 Reminders list = new Reminders(store, phone);
                 List<Reminders.Item> hits = new ArrayList<>();
                 for (Reminders.Item i : list.all()) if (which.matches("\\d+") ? which.equals(String.valueOf(i.id)) : i.text.toLowerCase(Locale.ROOT).contains(which)) hits.add(i);
-                if (hits.isEmpty()) throw new Problem("No reminder matches that. Look at list_reminders.");
+                if (hits.isEmpty()) throw new Problem("No reminder or task matches that. Look at list_reminders.");
                 if (hits.size() > 1) {
                     StringBuilder b = new StringBuilder("Several match. Ask which one, or give its number:");
                     for (Reminders.Item i : hits) b.append(' ').append(i.line()).append(';');

@@ -70,7 +70,7 @@ run_tests() {
   # Only the classes without Android code are pulled in. The suites do not share anything, so they run side by side.
   "$JAVA_HOME/bin/javac" -encoding UTF-8 -nowarn -sourcepath src -cp "$json" -d out/test test/*.java voice/Guard.java
   local pids=() failed=0 suite pid
-  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest ActionsTest NoticesTest LiveTest GuardTest AnywhereTest; do
+  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest TasksTest ActionsTest NoticesTest LiveTest GuardTest AnywhereTest; do
     "$JAVA_HOME/bin/java" -cp "out/test:$json" "$PKG.$suite" & pids+=($!)
   done
   for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

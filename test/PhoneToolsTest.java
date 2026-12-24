@@ -25,11 +25,11 @@ public class PhoneToolsTest {
 
         // --- switches: nothing is offered while off, each switch adds only its own tools, and the model is told what is off
         same(PhoneTools.all(phone(), phone(), null).size(), 0);
-        String[] names = {"[set_reminder, list_reminders, cancel_reminder]", "[save_note, list_notes, delete_note]", "[phone_status]", "[find_contact]", "[read_calendar]", "[missed_calls]", "[recent_notifications]", "[reply_to_notification]", "[add_calendar_event]", "[send_sms]"};
+        String[] names = {"[set_reminder, list_reminders, cancel_reminder]", "[start_research, plan_lookup, tell_me_when, list_reminders, cancel_reminder]", "[save_note, list_notes, delete_note]", "[phone_status]", "[find_contact]", "[read_calendar]", "[missed_calls]", "[recent_notifications]", "[reply_to_notification]", "[add_calendar_event]", "[send_sms]"};
         for (Phone.Part p : Phone.Part.values()) { StringBuilder b = new StringBuilder(); for (Tool t : PhoneTools.all(phone(p), phone(), null)) b.append(b.length() == 0 ? "[" : ", ").append(t.name); same(b + "]", names[p.ordinal()]); }
         Fake f = new Fake(c -> hasResult(c) ? say("Contacts are switched off.") : use("find_contact", "name", "Ravi"));
-        f.brain("t", "").reply("ravi number"); same(f.asked.size(), 0); has(f.last(Fake::ai).input(), "There is no tool called find_contact"); has(f.last(Fake::ai).body.getString("system_instruction"), "Switched off by the owner: Reminders, Notes, Phone status, Contacts, Calendar, Missed calls, Read notifications, Reply to notifications, Add calendar events, SMS to contacts");
-        f = phone(Phone.Part.values()); f.brain("t", "").reply("hi"); lacks(f.last(Fake::ai).body.getString("system_instruction"), "Switched off"); has(f.last(Fake::ai).body.getString("system_instruction"), "Tomorrow is " + LocalDate.now().plusDays(1)); has(f.last(Fake::ai).body.getString("system_instruction"), "call the tool again every time"); same(f.last(Fake::ai).body.getJSONArray("tools").length(), 18);
+        f.brain("t", "").reply("ravi number"); same(f.asked.size(), 0); has(f.last(Fake::ai).input(), "There is no tool called find_contact"); has(f.last(Fake::ai).body.getString("system_instruction"), "Switched off by the owner: Reminders, Tasks (looking things up later or regularly), Notes, Phone status, Contacts, Calendar, Missed calls, Read notifications, Reply to notifications, Add calendar events, SMS to contacts");
+        f = phone(Phone.Part.values()); f.brain("t", "").reply("hi"); lacks(f.last(Fake::ai).body.getString("system_instruction"), "Switched off"); has(f.last(Fake::ai).body.getString("system_instruction"), "Tomorrow is " + LocalDate.now().plusDays(1)); has(f.last(Fake::ai).body.getString("system_instruction"), "call the tool again every time"); same(f.last(Fake::ai).body.getJSONArray("tools").length(), 21);
 
         // --- reminders
         f = phone(Phone.Part.REMINDERS);
@@ -44,7 +44,7 @@ public class PhoneToolsTest {
         for (String bad : new String[]{"0", "-5", "NaN", "1e99"}) check(!fails(f, "set_reminder", "text", "x", "in_minutes", bad).startsWith("no failure"), "minutes " + bad);
         has(fails(f, "set_reminder", "at", day + " 07:00"), "Missing text");
         has(fails(f, "cancel_reminder", "which", "a"), "Several match"); has(fails(f, "cancel_reminder", "which", "zzz"), "No reminder"); same(new Reminders(f, f).all().size(), 3);
-        has(run(f, "cancel_reminder", "which", "tablet"), "Cancelled: #2"); same(f.wake, local(day + "T07:00")); has(run(f, "cancel_reminder", "which", "#1"), "call Ravi"); run(f, "cancel_reminder", "which", "later"); same(f.wake, 0L); same(run(f, "list_reminders"), "There are no reminders.");
+        has(run(f, "cancel_reminder", "which", "tablet"), "Cancelled: #2"); same(f.wake, local(day + "T07:00")); has(run(f, "cancel_reminder", "which", "#1"), "call Ravi"); run(f, "cancel_reminder", "which", "later"); same(f.wake, 0L); same(run(f, "list_reminders"), "There are no reminders or tasks.");
         // the limit, against a faked sender
         for (int i = 0; i < Reminders.MAX; i++) run(f, "set_reminder", "text", "n" + i, "at", day + " 10:00"); has(fails(f, "set_reminder", "text", "one more", "at", day + " 10:00"), "already 50");
         // due: taken out once, late ones say so, very late ones are dropped, and the rest stays booked

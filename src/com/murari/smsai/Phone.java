@@ -6,7 +6,8 @@ import java.util.List;
 interface Phone {
     /** One switch on the app's screen. All are off until the owner turns them on. */
     enum Part {
-        REMINDERS("Reminders", "Texts your keypad phone at the time you ask for"),
+        REMINDERS("Reminders", "Texts your keypad phone at the time you ask for, once or repeatedly"),
+        TASKS("Tasks", "Researches for some minutes, looks things up at set times, and tells you when something happens. Each result comes by SMS, also when you ask on a call. Text TASKS for the list and STOP 2 to end number 2"),
         NOTES("Notes", "Saves short notes and reads them back"),
         STATUS("Phone status", "Battery, network and SMS used today"),
         CONTACTS("Contacts", "Finds a number by name", "android.permission.READ_CONTACTS"),

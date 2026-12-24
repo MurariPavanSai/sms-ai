@@ -19,12 +19,14 @@ public final class AnswerJob extends JobService {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();   // one at a time keeps the conversation in order
     private static final Map<Integer, JobParameters> ACTIVE = new ConcurrentHashMap<>();   // a job Android stopped is no longer here
 
-    static void enqueue(Context c, String text, int sim) {
+    /** fromCall: the request was handed over in a voice call, not texted. */
+    static void enqueue(Context c, String text, int sim, boolean fromCall) {
         Prefs p = new Prefs(c);
         PersistableBundle x = new PersistableBundle();
         x.putString("text", text);
         x.putInt("sim", sim);
         x.putLong("at", System.currentTimeMillis());
+        x.putBoolean("call", fromCall);
         JobScheduler js = c.getSystemService(JobScheduler.class);
         int id = p.nextId();
         int result = JobScheduler.RESULT_FAILURE;
@@ -52,7 +54,7 @@ public final class AnswerJob extends JobService {
                     p.log("Skipped a question that waited over an hour for internet");
                 } else {
                     Brain brain = p.brain(this);
-                    String answer = brain.reply(x.getString("text"));
+                    String answer = x.getBoolean("call") ? brain.replyToCall(x.getString("text")) : brain.reply(x.getString("text"));
                     if (ACTIVE.get(id) != params) return;   // Android will run it again
                     SmsSender.send(this, p, p.get(Prefs.PHONE), answer, x.getInt("sim", -1), brain.forLog(answer));
                 }
