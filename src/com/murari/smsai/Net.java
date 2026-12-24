@@ -67,7 +67,7 @@ final class Net implements Http {
                 c.setInstanceFollowRedirects(false);
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; SMS-AI/1.2)");
                 c.setRequestProperty("Accept", "text/html,text/plain,application/json;q=0.9");
-                c.setRequestProperty("Accept-Language", "en-IN,en;q=0.8");
+                c.setRequestProperty("Accept-Language", ReadPage.languages(Locale.getDefault()));
             } else {
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);

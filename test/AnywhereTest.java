@@ -63,6 +63,8 @@ public class AnywhereTest {
         // --- the voice before the caller has spoken
         for (String[] a : new String[][]{{"en", "IN", "en-IN"}, {"en", "GB", "en-GB"}, {"hi", "IN", "en-IN"}, {"fr", "FR", "en-US"}, {"en", "", "en-US"}, {"en", "SG", "en-SG"}}) same(Live.accent(new Locale(a[0], a[1])), a[2]);
 
+        for (String[] a : new String[][]{{"en", "GB", "en-GB,en;q=0.8"}, {"pt", "BR", "en-BR,en;q=0.8"}, {"en", "", "en"}, {"es", "419", "en"}}) same(ReadPage.languages(new Locale(a[0], a[1])), a[2]);
+
         // --- codes and bank messages of other countries
         for (String t : new String[]{"Tu c\u00F3digo es 482913", "Votre code est 482 913", "Ihr Best\u00E4tigungscode lautet 482913", "Il tuo codice: 482913", "Seu c\u00F3digo \u00E9 482913", "Uw code is 482913", "\u041A\u043E\u0434: 482913", "\u041F\u0430\u0440\u043E\u043B\u044C 4829", "\u9A8C\u8BC1\u7801 482913",
                 "\u8A8D\u8A3C\u30B3\u30FC\u30C9 482913", "\uC778\uC99D\uBC88\uD638 482913", "\u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 482913", "Kode OTP 4829", "Kod do\u011Frulama 482913", "M\u00E3 x\u00E1c minh 482913", "Twoje has\u0142o 482913", "\u0993\u099F\u09BF\u09AA\u09BF 482913", "Passwort 482913", "Mot de passe: 482913"}) check(Secrets.hidden("Mei", t), "code hidden: " + t);

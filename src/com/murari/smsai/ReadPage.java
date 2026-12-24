@@ -169,4 +169,7 @@ final class ReadPage extends Tool {
     }
 
     private static Set<String> set(String... s) { return new HashSet<>(Arrays.asList(s)); }
+
+    /** Asks websites for English pages, for the phone's own country. */
+    static String languages(Locale phone) { return phone.getCountry().matches("[A-Z]{2}") ? "en-" + phone.getCountry() + ",en;q=0.8" : "en"; }
 }
