@@ -109,7 +109,7 @@ case "${1:-build}" in
   test) run_tests ;;
   install) need_sdk; build; install_app ;;
   voice) need_sdk; voice_helper; start_voice ;;
-  voice-stop) need_sdk; stop_voice; "$ADB" shell am broadcast -n "$PKG/.VoiceReady" --ez stopped true > /dev/null; echo "The voice helper is stopped. Calls ring as usual." ;;
+  voice-stop) need_sdk; stop_voice; "$ADB" shell "[ ! -f /data/local/tmp/smsai-voice.jar ] || CLASSPATH=/data/local/tmp/smsai-voice.jar app_process / CallHelper free"; "$ADB" shell am broadcast -n "$PKG/.VoiceReady" --ez stopped true > /dev/null; echo "The voice helper is stopped. Calls ring as usual." ;;
   key) make_key ;;
   *) die "Use: ./build.sh [build|test|install|voice|voice-stop|key]" ;;
 esac

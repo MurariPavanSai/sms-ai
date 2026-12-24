@@ -42,12 +42,14 @@ import java.util.Locale;
  *   serve                   waits for calls. SMS AI decides which ones may be answered
  *   test FILE.wav ...       no call: plays each file (16 kHz mono) to the AI as if a caller said it, and times the replies
  *   fail                    no call: measures the message a caller hears when Gemini cannot be reached
+ *   free                    switches this phone's microphone back on, after the helper was stopped
  */
 public final class CallHelper {
     private static final int HEAR = 16000, FRAME_MS = 40, FRAME = HEAR / 1000 * FRAME_MS * 2;   // bytes of 16-bit mono
     private static final int RING_MS = 3000;   // time for someone at home to pick up first
-    private static Context context; private static AudioManager audio; private static TelecomManager telecom;
-    private static volatile int state; private static volatile boolean busy; private static volatile long spoke;
+    private static Context context; private static AudioManager audio; private static TelecomManager telecom; private static TelephonyManager phone;
+    private static PhoneStateListener listener;   // Android itself keeps only a weak reference. Without this one the listener is cleaned up sooner or later, and then every call just rings
+    private static volatile int told; private static volatile boolean busy; private static volatile long spoke;
 
     // --- a system identity that the audio system accepts from the shell user
     private static final class Shell extends ContextWrapper {
@@ -73,6 +75,8 @@ public final class CallHelper {
     }
 
     // --- the call's sound
+    /** Asks the phone itself. What the listener was told last may be old. */
+    @SuppressWarnings("deprecation") private static int state() { return phone.getCallState(); }
     private static boolean inCall() { return audio.getMode() == AudioManager.MODE_IN_CALL; }
 
     /**
@@ -195,20 +199,32 @@ public final class CallHelper {
 
     @SuppressWarnings("deprecation")   // the newer callback does not tell the number
     private static void serve(Context c) throws Exception {
-        Constructor<TelephonyManager> k = TelephonyManager.class.getDeclaredConstructor(Context.class); k.setAccessible(true);
         if (!inCall()) mic(true);   // in case an earlier helper ended in the middle of a call
-        k.newInstance(c).listen(new PhoneStateListener() {
+        phone.listen(listener = new PhoneStateListener() {
             @Override public void onCallStateChanged(int now, String number) {
-                int before = state; state = now;
+                int before = told; told = now;
                 if (now != TelephonyManager.CALL_STATE_RINGING || before != TelephonyManager.CALL_STATE_IDLE || busy || number == null || number.isEmpty()) return;
                 busy = true;
                 new Thread(() -> { try { ringing(number); } catch (Throwable e) { say("FAILED: " + root(e)); } finally { busy = false; } }, "call").start();
             }
         }, PhoneStateListener.LISTEN_CALL_STATE);
+        Thread watch = new Thread(CallHelper::watch, "watch"); watch.setDaemon(true); watch.start();
         say("ready " + am("broadcast", "-n", "com.murari.smsai/.VoiceReady").contains("result=0"));
     }
 
-    private static boolean ringing() { return state == TelephonyManager.CALL_STATE_RINGING; }
+    /** If the helper ever hangs, it ends, and the loop in build.sh starts a new one. That also switches the microphone back on. */
+    private static void watch() {
+        Guard.Watch w = new Guard.Watch();
+        while (true) {
+            SystemClock.sleep(Guard.Watch.EVERY_MS);
+            int now = state();
+            if (!w.stuck(now == TelephonyManager.CALL_STATE_IDLE && !inCall(), busy, now == told)) continue;
+            say("stuck, so the helper starts again");
+            Runtime.getRuntime().halt(1);
+        }
+    }
+
+    private static boolean ringing() { return state() == TelephonyManager.CALL_STATE_RINGING; }
 
     private static void ringing(String number) throws Exception {
         long rang = SystemClock.elapsedRealtime();
@@ -219,7 +235,7 @@ public final class CallHelper {
             while (ringing() && SystemClock.elapsedRealtime() - rang < RING_MS) Thread.sleep(20);
             if (!ringing()) { say("taken or ended before the app picked up"); return; }
             telecom.acceptRingingCall();
-            for (int i = 0; i < 250 && !inCall(); i++) { if (state == TelephonyManager.CALL_STATE_IDLE) return; Thread.sleep(20); }
+            for (int i = 0; i < 250 && !inCall(); i++) { if (state() == TelephonyManager.CALL_STATE_IDLE) return; Thread.sleep(20); }
             if (!inCall()) { say("could not pick up"); return; }
             talk(line);
         } finally { line.close(); }
@@ -251,8 +267,8 @@ public final class CallHelper {
             }
         } finally {
             line.close();
-            if (state != TelephonyManager.CALL_STATE_IDLE) telecom.endCall();
-            while (state != TelephonyManager.CALL_STATE_IDLE) { mic(false); Thread.sleep(100); }   // never open while anyone is still on the line
+            if (state() != TelephonyManager.CALL_STATE_IDLE) telecom.endCall();
+            while (state() != TelephonyManager.CALL_STATE_IDLE) { mic(false); Thread.sleep(100); }   // never open while anyone is still on the line
             for (int i = 0; i < 100 && inCall(); i++) Thread.sleep(20);
             mic(true);   // the next call is an ordinary one
             if (ears != null) ears.release();
@@ -326,6 +342,8 @@ public final class CallHelper {
             audio = k.newInstance(c);
             Constructor<TelecomManager> t = TelecomManager.class.getDeclaredConstructor(Context.class); t.setAccessible(true);
             telecom = t.newInstance(c);
+            Constructor<TelephonyManager> p = TelephonyManager.class.getDeclaredConstructor(Context.class); p.setAccessible(true);
+            phone = p.newInstance(c);
             if (a.length == 1 && a[0].equals("serve")) serve(c);
         } catch (Throwable e) { say("FAILED to start: " + root(e)); System.exit(1); }
         if (a.length != 1 || !a[0].equals("serve")) new Thread(() -> {
@@ -333,7 +351,8 @@ public final class CallHelper {
             try {
                 if (a.length > 1 && a[0].equals("test")) test(a);
                 else if (a.length == 1 && a[0].equals("fail")) fail();
-                else say("Use: serve | test FILE.wav ... | fail");
+                else if (a.length == 1 && a[0].equals("free")) say(inCall() ? "A call is still on. Run this again when it is over." : "microphone on: " + mic(true));
+                else say("Use: serve | test FILE.wav ... | fail | free");
             } catch (Throwable e) { say("FAILED: " + root(e)); code = 1; }
             System.exit(code);
         }).start();

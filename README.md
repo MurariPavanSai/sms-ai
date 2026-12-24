@@ -195,7 +195,7 @@ Version 1.7, used so far on one phone with Android 17 and one mobile network. It
 | YES codes for replies and calendar events | Tested in the app's Ask here box |
 | `YES 1234` sent as a real SMS | Reaches the app and is answered. Confirming a real action this way is not tested yet |
 | SMS to a contact, and replying in WhatsApp itself | **Only tested with stand-ins so far** |
-| Voice calls | Tested with real calls, also with the cable unplugged. Nothing from the room was heard. Not yet used for days on end |
+| Voice calls | Tested with real calls, also with the cable unplugged. Nothing from the room was heard. A helper that hangs is replaced by itself. Not yet used for days on end |
 | Phone numbers, time zones and languages of other countries | Covered by automatic tests. **Not tried on real networks in other countries yet** |
 | Ending a call when the microphone is open | Tested in a real call with the mute broken on purpose |
 | Leaving other callers alone, and picking up by hand first | **Not tested with real calls yet.** The number check has its own tests |

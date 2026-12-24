@@ -36,4 +36,11 @@ public final class Guard {
         for (int i = 0; i + 1 < n; i += 2) { double x = (short) (b[from + i] & 255 | b[from + i + 1] << 8); e += x * x; }
         return 20 * Math.log10(Math.max(1, Math.sqrt(e / Math.max(1, n / 2))) / 32768);
     }
+
+    /** Notices a helper that hangs: still busy although the line is free, or not told what the phone is doing. A short moment of either is normal. */
+    public static final class Watch {
+        public static final int EVERY_MS = 5000, TIMES = 4;
+        private int bad;
+        public boolean stuck(boolean free, boolean busy, boolean informed) { bad = free && busy || !informed ? bad + 1 : 0; return bad >= TIMES; }
+    }
 }

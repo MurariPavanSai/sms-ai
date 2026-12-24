@@ -2,6 +2,7 @@ package com.murari.smsai;
 
 import java.util.Arrays;
 
+import static com.murari.smsai.Fake.check;
 import static com.murari.smsai.Fake.same;
 
 /** The safeguard that ends a voice call when the room can be heard. */
@@ -43,6 +44,11 @@ public final class GuardTest {
         byte[] both = {1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 9}, left = new byte[4], right = new byte[4];
         Guard.split(both, 8, left, right);
         same(Arrays.toString(left), "[1, 2, 5, 6]"); same(Arrays.toString(right), "[3, 4, 7, 8]");
+        // a helper that hangs is replaced, one that works is left alone
+        Guard.Watch w = new Guard.Watch(); for (int i = 0; i < 200; i++) check(!w.stuck(true, false, true), "waiting"); for (int i = 0; i < 200; i++) check(!w.stuck(false, true, true), "a long call");
+        for (int i = 1; i <= 4; i++) check(w.stuck(true, true, true) == (i == 4), "busy without a call, " + i);
+        w = new Guard.Watch(); for (int i = 1; i <= 4; i++) check(w.stuck(i % 2 == 0, false, false) == (i == 4), "deaf, " + i);
+        w = new Guard.Watch(); for (int i = 0; i < 50; i++) check(!w.stuck(true, i % 4 != 3, true), "short moments");
         Fake.done("GuardTest");
     }
 }
