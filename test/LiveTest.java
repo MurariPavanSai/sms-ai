@@ -54,7 +54,7 @@ public class LiveTest extends Fake {
                 Gemini g = new Gemini(); wires.add(g);
                 if (wires.size() <= refuse) { g.why = "1011 quota"; g.toApp.add("END"); } else g.toApp.add("{\"setupComplete\":{}}");
                 return g;
-            }, net, ear, key, "Chennai, India", tools != null ? tools : Live.tools(net, net, "k", "tav", "Chennai, India"));
+            }, net, ear, key, "Lisbon, Portugal", tools != null ? tools : Live.tools(net, net, "k", "tav", "Lisbon, Portugal"));
             thread = new Thread(() -> last = live.run());
             thread.start();
             live.answered();
@@ -162,10 +162,10 @@ public class LiveTest extends Fake {
         // Everything of the owner's is switched on in the pretend phone, and still none of it may be offered to a caller.
         LiveTest net = new LiveTest() {
             @Override public Http.Response get(String url, long ms) { calls.add(new Call(url, Collections.<String, String>emptyMap(), new JSONObject()));
-                return url.contains("geocoding") ? ok("{\"results\":[{\"name\":\"Chennai\",\"admin1\":\"Tamil Nadu\",\"country\":\"India\",\"latitude\":13,\"longitude\":80,\"feature_code\":\"PPLA\"}]}") : new Http.Response(500, "secret page"); }
+                return url.contains("geocoding") ? ok("{\"results\":[{\"name\":\"Lisbon\",\"admin1\":\"Lisboa\",\"country\":\"Portugal\",\"latitude\":13,\"longitude\":80,\"feature_code\":\"PPLA\"}]}") : new Http.Response(500, "secret page"); }
         };
         net.on.addAll(java.util.EnumSet.allOf(Phone.Part.class));
-        List<String> names = new ArrayList<>(); for (Tool t : Live.tools(net, net, "k", "tav", "Chennai")) { names.add(t.name); check(!t.personal && !t.removes, t.name + " must not be personal"); }
+        List<String> names = new ArrayList<>(); for (Tool t : Live.tools(net, net, "k", "tav", "Lisbon")) { names.add(t.name); check(!t.personal && !t.removes, t.name + " must not be personal"); }
         same(names.toString(), "[web_search, weather, places_and_directions]");
         Talk t = new Talk(net, "k", 0, null); same(t.ear.next(), "ready gemini-live-1");
         JSONArray offered = t.gemini().next().getJSONObject("setup").getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations");

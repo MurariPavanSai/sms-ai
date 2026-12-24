@@ -21,8 +21,8 @@ final class Speech {
         TextToSpeech voice = new TextToSpeech(c.getApplicationContext(), status -> { ok[0] = status == TextToSpeech.SUCCESS; started.countDown(); });
         try {
             if (!started.await(5, TimeUnit.SECONDS) || !ok[0]) throw new IOException("The phone has no voice");
-            Locale india = new Locale("en", "IN");
-            voice.setLanguage(voice.isLanguageAvailable(india) >= TextToSpeech.LANG_AVAILABLE ? india : Locale.US);
+            Locale local = new Locale("en", Locale.getDefault().getCountry());   // the sentences are in English
+            voice.setLanguage(voice.isLanguageAvailable(local) >= TextToSpeech.LANG_AVAILABLE ? local : Locale.US);
             voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
                 @Override public void onDone(String id) { ok[1] = true; done.countDown(); }

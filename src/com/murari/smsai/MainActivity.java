@@ -68,13 +68,13 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         allowSms = button("Allow SMS permission", v -> requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS}, 1));
         allowBattery = button("Allow running in the background", v -> askBattery());
 
-        phone = field("Keypad phone number", InputType.TYPE_CLASS_PHONE, Prefs.PHONE, "98765 43210");
+        phone = field("Keypad phone number, with country code", InputType.TYPE_CLASS_PHONE, Prefs.PHONE, "For example +44 7700 900123");
         gemini = field("Gemini key (free, required)", secret(), Prefs.GEMINI, "Paste key");
         button("Get a Gemini key", v -> open("https://aistudio.google.com/apikey"));
         tavily = field("Tavily key (free, for live web search)", secret(), Prefs.TAVILY, "Paste key");
         button("Get a Tavily key", v -> open("https://app.tavily.com"));
         claude = field("Claude key (optional, paid)", secret(), Prefs.CLAUDE, "Leave empty to use Gemini only");
-        city = field("Your city", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, Prefs.CITY, "Chennai, India");
+        city = field("Your city and country (for weather and places)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, Prefs.CITY, "For example Paris, France");
         button("Save", v -> { if (save()) toast("Saved"); });
 
         heading("Phone tools");
@@ -212,7 +212,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
             if (AndroidPhone.allowed(this, part)) prefs.setOn(part, true);
             else permissionHelp(part.label + " needs a permission", "Open the app's settings, then Permissions, and allow it for " + part.label + ".");
         } else if (!hasSms()) {
-            permissionHelp("SMS permission is off", "Open the app's settings, then Permissions > SMS > Allow.");
+            permissionHelp("SMS permission is off", "Open the app's settings, then Permissions > SMS > Allow.\n\nIf Android does not let you: tap the three dots at the top right of that page, tap 'Allow restricted settings', and try again. Android asks for this when an app was not installed from a store.");
         }
         refresh();
     }
@@ -231,13 +231,13 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         for (Map.Entry<Phone.Part, Switch> t : tools.entrySet()) t.getValue().setChecked(prefs.isOn(t.getKey()) && AndroidPhone.allowed(this, t.getKey()));
         int apps = prefs.noticeApps().size();
         pickApps.setText(apps == 0 ? "Choose the apps (none yet)" : "Choose the apps (" + apps + " chosen)");
-        status.setText(!prefs.enabled() ? "Off. Fill in the number and Gemini key, then switch it on."
+        status.setText(!prefs.enabled() ? "Off. To start: allow SMS, fill in the number of your keypad phone and a Gemini key, tap Save, then switch it on."
                 : !sms ? "On, but it cannot read SMS until you allow the permission."
                 : "On. Waiting for SMS from " + prefs.get(Prefs.PHONE) + ".");
         voice.setChecked(prefs.voice());
         voiceStatus.setText(!prefs.voice() ? "Off. Calls ring as usual."
                 : prefs.helperRunning(this) ? "On. Waiting for a call from " + prefs.get(Prefs.PHONE) + ". Used today: " + (prefs.voiceSecondsToday() + 59) / 60 + " of " + Live.DAILY_SECONDS / 60 + " minutes."
-                : "On, but the helper is not running, so calls ring as usual. It has to be started after each restart: connect this phone to your computer and run ./build.sh voice");
+                : "On, but the helper is not running, so calls ring as usual. It has to be started after each restart: connect this phone to a computer with this project and run ./build.sh voice, as the README explains");
         String l = prefs.logText();
         log.setText(l.isEmpty() ? "Nothing yet." : l);
     }
@@ -252,10 +252,15 @@ public final class MainActivity extends Activity implements SharedPreferences.On
 
     private boolean save() {
         String n = phone.getText().toString().trim();
-        if (!n.isEmpty() && n.replaceAll("\\D", "").length() < 10) {
-            phone.setError("Enter all 10 digits");
-            phone.requestFocus();
-            return false;
+        if (!n.isEmpty()) {
+            String full = AndroidPhone.international(this, n);
+            if (full == null) {
+                phone.setError("Enter the full number with the country code, such as +44 7700 900123");
+                phone.requestFocus();
+                return false;
+            }
+            if (!full.equals(n)) phone.setText(full);
+            n = full;
         }
         prefs.set(Prefs.PHONE, n);
         String key = gemini.getText().toString().trim();

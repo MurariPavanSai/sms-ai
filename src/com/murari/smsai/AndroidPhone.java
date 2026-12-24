@@ -25,11 +25,13 @@ import android.provider.CallLog.Calls;
 import android.provider.ContactsContract.CommonDataKinds;
 import android.provider.Telephony;
 import android.service.notification.StatusBarNotification;
+import android.telephony.PhoneNumberUtils;
 import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -42,6 +44,16 @@ final class AndroidPhone implements Phone {
     static boolean allowed(Context c, Part part) {
         for (String p : part.permissions) if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
         return !part.notifications || NoticeListener.allowed(c);
+    }
+
+    /** With the country code, as +44..., taking the country from the SIM. Null if this is not a phone number. */
+    static String international(Context c, String number) {
+        TelephonyManager t = c.getSystemService(TelephonyManager.class);
+        String country = t == null ? "" : t.getSimCountryIso();
+        if (country == null || country.isEmpty()) country = t == null ? "" : t.getNetworkCountryIso();
+        if (country == null || country.isEmpty()) country = Locale.getDefault().getCountry();
+        String full = PhoneNumberUtils.formatNumberToE164(number, country.toUpperCase(Locale.ROOT)), typed = Brain.number(number);
+        return full != null ? full : typed.startsWith("+") && Brain.fullNumber(typed) && typed.length() <= 16 ? typed : null;   // the phone may not know the newest numbers
     }
 
     @Override public List<Contact> contacts(String name) {

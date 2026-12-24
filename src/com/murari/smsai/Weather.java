@@ -17,13 +17,14 @@ final class Weather extends Tool {
 
     Weather(Http http, Brain.Store store, String city) {
         super("weather", "Returns the weather now, every 3 hours for the next day, and for each of the next 7 days.", 0,
-                "place", "City or town, with the country if it is not obvious. Leave out for the user's own city.");
+                "place", "City or town, with the country if it is not obvious. Leave out for the user's own town.");
         this.http = http; this.store = store; this.city = city;
     }
 
     @Override Out run(JSONObject args, long deadline) throws Exception {
         String place = args.optString("place", "").trim();
         if (place.isEmpty()) place = city;
+        if (place.isEmpty()) throw new Problem("The user has not saved a town. Ask them which town.", "no town");
         JSONObject places = knownPlaces(), known = places.optJSONObject(place), where = known == null ? null : known.optJSONObject("where");
         boolean exact = known == null || known.optBoolean("exact");
         if (where == null) {
@@ -69,7 +70,7 @@ final class Weather extends Tool {
         try { return new JSONObject(store.recall("places")); } catch (Exception e) { return new JSONObject(); }
     }
 
-    /** Small places are often unknown: "Andheri West, Mumbai, India" and "Andheri Mumbai" both lead to Mumbai. */
+    /** Small places are often unknown: "Montmartre, Paris, France" and "Montmartre Paris" both lead to Paris. */
     private static List<String> parts(String place) {
         List<String> parts = new ArrayList<>();
         if (place.contains(",")) {

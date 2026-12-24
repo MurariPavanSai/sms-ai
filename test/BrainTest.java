@@ -11,8 +11,8 @@ public class BrainTest {
         Fake f; Brain b;
 
         // formatting, key clean-up, raw text
-        f = new Fake(c -> say("**Chennai**: 29\u00B0C, \u20B950 \u201Cok\u201D \uD83D\uDE42")); b = f.brain("t", "");
-        same(b.reply("weather today?"), "Chennai: 29 deg C, Rs 50 \"ok\"");
+        f = new Fake(c -> say("**Lisbon**: 29\u00B0C, \u20B950 \u201Cok\u201D \uD83D\uDE42")); b = f.brain("t", "");
+        same(b.reply("weather today?"), "Lisbon: 29 deg C, Rs 50 \"ok\"");
         same(f.calls.get(0).headers.get("x-goog-api-key"), "k1");
         same(f.calls.size(), 1);   // no separate "should I search?" call any more
         b.reply("and tomorrow?"); has(f.last(Fake::ai).input(), "weather today?");

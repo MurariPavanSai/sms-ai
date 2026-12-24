@@ -54,13 +54,12 @@ final class ActionTools {
                 Map<String, Phone.Contact> found = new LinkedHashMap<>(), exact = new LinkedHashMap<>();
                 if (!number && to.replaceAll("[^\\p{L}\\p{N}]", "").length() < 2) throw new Problem("Give at least two letters of the name.");
                 for (Phone.Contact c : phone.contacts(to)) {
-                    String d = c.number.replaceAll("\\D", "");
-                    if (d.length() < 10 || number && !Brain.sameNumber(c.number, to)) continue;   // short numbers can cost money or give orders to a bank
-                    found.putIfAbsent(d.substring(d.length() - 10), c);
-                    if (c.name.trim().equalsIgnoreCase(to)) exact.putIfAbsent(d.substring(d.length() - 10), c);
+                    if (!Brain.fullNumber(c.number) || number && !Brain.sameNumber(c.number, to)) continue;
+                    PhoneTools.addNumber(found, c, false);
+                    if (c.name.trim().equalsIgnoreCase(to)) PhoneTools.addNumber(exact, c, false);
                 }
                 if (!exact.isEmpty()) found = exact;
-                if (found.isEmpty()) throw new Problem("No saved contact with a full phone number matches that. SMS can only go to contacts.", "no such contact");
+                if (found.isEmpty()) throw new Problem("No saved contact with a full phone number matches that. SMS can only go to contacts whose number has at least 8 digits.", "no such contact");
                 if (found.size() > 1) {
                     StringBuilder b = new StringBuilder("Several match. Ask the user which one:");
                     int n = 0;

@@ -10,13 +10,13 @@ The phone in your pocket needs no internet, no apps and no data plan. It only ne
 
 ```
 You:    weather tomorrow
-Reply:  Tomorrow in Chennai: cloudy, 25 to 30 C, no rain expected.
+Reply:  Tomorrow in Lisbon: cloudy, 11 to 16 C, no rain expected.
 
 You:    remind me to call the bank tomorrow 10am
 Reply:  Reminder set for Thu 24 Dec 10:00 AM: call the bank.
 
 You:    text ravi im running late
-Reply:  Text YES 4821 within 10 min to SMS Ravi, +91 90000 00001: I'm running late
+Reply:  Text YES 4821 within 10 min to SMS Ravi, +44 7700 900123: I'm running late
 You:    YES 4821
 Reply:  SMS sent to Ravi.
 ```
@@ -32,7 +32,7 @@ SMS AI separates the two. **You keep the answers and leave the feed behind.**
 - **You ask, it answers, and it stops.** There is nothing to scroll, no suggestions and no "you may also like".
 - **It never starts a conversation.** The only messages it sends on its own are reminders you asked for.
 - **Answers are short on purpose.** One or two SMS. Text `M` if you want more.
-- **Other people's messages wait until you ask.** "Any WhatsApp from Amma?" replaces checking the phone forty times.
+- **Other people's messages wait until you ask.** "Any WhatsApp from Mom?" replaces checking the phone forty times.
 
 ## Who it can help
 
@@ -52,16 +52,16 @@ SMS AI separates the two. **You keep the answers and leave the feed behind.**
 | Web search, news, reviews, prices | `Doomsday review?` |
 | Reading a web page | `summarise example.com/article` |
 | Weather | `weather tomorrow` |
-| Places and directions | `good dosa place in Mylapore` |
+| Places and directions | `good bakery near the central station` |
 | Reminders, which survive a restart | `remind me in 20 min to check the stove` |
 | Notes | `note gas booking 12345`, later `what did I note about gas` |
 | Contacts | `Ravi number` |
 | Calendar | `what is on my calendar friday` |
 | Missed calls | `any missed calls` |
 | Home phone status | `battery?` |
-| Unread messages from apps you choose | `any whatsapp from Amma` |
+| Unread messages from apps you choose | `any whatsapp from Mom` |
 | SMS to a contact, with a YES code | `text ravi im late` |
-| Replying to a waiting message, with a YES code | `reply to Amma: reaching by 8` |
+| Replying to a waiting message, with a YES code | `reply to Mom: home by 8` |
 | New calendar events, with a YES code | `add dentist friday 5pm` |
 
 **Short commands**
@@ -74,7 +74,7 @@ SMS AI separates the two. **You keep the answers and leave the feed behind.**
 | `++ question` | Use Claude (needs your own paid key) |
 | `YES 1234` / `NO` | Confirm or cancel an action |
 
-It replies in the language you write in. Scripts such as Tamil or Hindi fit fewer characters in an SMS, so those answers are shorter.
+It replies in the language you write in. An SMS holds fewer characters in scripts such as Arabic, Chinese, Hindi, Russian or Tamil, so those answers are shorter.
 
 ## Voice calls
 
@@ -120,25 +120,30 @@ There is no server in between. The app talks straight from your phone to the ser
 
 ## Set it up
 
+The app comes empty: no keys, no number and no town. Everyone enters their own, and it is made to work in any country.
+
 You need:
 
-- An Android phone with a SIM and an SMS plan, left at home on a charger with Wi-Fi
+- An Android phone (Android 8 or newer) with a SIM and an SMS plan, left at home on a charger with Wi-Fi
 - Any other phone that can send SMS
-- A free [Gemini key](https://aistudio.google.com/apikey), and a free [Tavily key](https://app.tavily.com) for web search
-- A computer to build the app once: JDK 17, and the Android command line tools with `platforms;android-36`, `build-tools;36.0.0` and `platform-tools`
+- Your own free [Gemini key](https://aistudio.google.com/apikey), and your own free [Tavily key](https://app.tavily.com) for web search. Do not share keys: the free limits count for each account
 
-Build and install, with the Android phone on USB and USB debugging allowed:
+### 1. Get the app onto the Android phone
+
+**With the app file.** If someone you trust gave you `SMS-AI.apk`, open it on the Android phone and allow the installation. You need no computer.
+
+**Or build it yourself.** You need a Mac or Linux computer with JDK 17 and the Android command line tools, with `platforms;android-36`, `build-tools;36.0.0` and `platform-tools`. Connect the phone by USB, allow USB debugging, and run:
 
 ```bash
-export ANDROID_HOME=/path/to/android-sdk
-export JAVA_HOME=/path/to/jdk-17
 ./build.sh key       # only once: creates your own signing key. Keep a copy of it
 ./build.sh install
 ```
 
-Then, in the app:
+The script looks for the tools in the usual places. If it does not find them, set `ANDROID_HOME` and `JAVA_HOME`. Stay with one way: Android refuses an update that was signed with another key.
 
-1. Enter the number of your simple phone, both keys and your city, and tap **Save**.
+### 2. Set up the app
+
+1. Enter the number of your simple phone with the country code, such as `+44 7700 900123`. Paste both keys, enter your city and country, and tap **Save**. The city is optional. Without it, the app asks for the town when it matters.
 2. Tap **Allow SMS permission** and **Allow running in the background**.
 3. Switch on **Answer SMS from my keypad phone**.
 4. Under **Phone tools**, switch on only what you want. All of them are off at first, and each asks for its permission when you turn it on.
@@ -154,7 +159,7 @@ Anyone can fake the sender of an SMS, and any web page or message can contain te
 - **Nothing reaches other people without a code.** The app texts you the exact action and a random 4-digit code. It works once and for 10 minutes. The AI never sees it.
 - **Guessing does not work.** Three wrong codes cancel the action. Six in a day lock all actions until the next day.
 - **One-time codes and bank messages are left out.** Bank, payment, authenticator and SMS apps cannot be picked for reading at all. The filter hides too much rather than too little, but no filter is perfect.
-- **SMS go only to saved contacts** with a full phone number.
+- **SMS go only to saved contacts** with a full phone number of at least 8 digits.
 - **Text from outside cannot delete anything.** After the app has read a web page or a message, it refuses to cancel reminders or delete notes in that same question.
 - **At most 90 SMS a day**, so a mistake cannot use up your plan.
 - The app makes no payments and changes no phone settings.
@@ -180,7 +185,7 @@ The app is free. You pay your normal SMS rates for replies from the home phone, 
 
 ## Status
 
-Version 1.6, in personal use on one phone with Android 17. It is built for Android 8 and newer, but other versions and phones are untested.
+Version 1.7, used so far on one phone with Android 17 and one mobile network. It is built for Android 8 and newer, but other versions and phones are untested.
 
 | Part | State |
 |---|---|
@@ -191,6 +196,7 @@ Version 1.6, in personal use on one phone with Android 17. It is built for Andro
 | `YES 1234` sent as a real SMS | Reaches the app and is answered. Confirming a real action this way is not tested yet |
 | SMS to a contact, and replying in WhatsApp itself | **Only tested with stand-ins so far** |
 | Voice calls | Tested with real calls, also with the cable unplugged. Nothing from the room was heard. Not yet used for days on end |
+| Phone numbers, time zones and languages of other countries | Covered by automatic tests. **Not tried on real networks in other countries yet** |
 | Ending a call when the microphone is open | Tested in a real call with the mute broken on purpose |
 | Leaving other callers alone, and picking up by hand first | **Not tested with real calls yet.** The number check has its own tests |
 
@@ -210,8 +216,7 @@ None of this is built yet. If you want to help, these would make life with a sim
 - **Family mode.** A few trusted numbers on one home phone, each with their own notes and limits.
 - **Voice without a computer.** Calls work now, but the helper has to be started from a computer after every restart. That is too hard for most families.
 - **Buses and trains.** Live timings, which matter most to people without a map in their hand.
-- **More languages.** Tested short commands and answers in more Indian languages.
-- **Install without a computer.** A ready-made app file, so a family member can set it up in minutes.
+- **More languages.** Short commands and answers, tested by people who speak them.
 
 A good test for any new idea: **does it give someone their answer and let them put the phone away?** If it gives them a reason to stay, it does not belong here.
 
@@ -221,11 +226,11 @@ Plain Java, no libraries, no Gradle. `build.sh` calls the Android tools directly
 
 ```bash
 ./build.sh           # build and sign out/SMS-AI.apk
-./build.sh test      # over 1,100 checks with a fake internet and a fake phone
+./build.sh test      # over 1,600 checks with a fake internet and a fake phone
 ./build.sh install   # update the app on the USB phone and keep its data
 ```
 
-The tests need the `org.json` library. The script looks for it in the Gradle cache. If it is not there, download a `json-*.jar` from [JSON-java](https://github.com/stleary/JSON-java) and set `JSON_JAR` to its path.
+The tests need the `org.json` library. The script looks for it in the Gradle cache. If it is not there, it shows you the command to download it.
 
 | Folder | Contents |
 |---|---|

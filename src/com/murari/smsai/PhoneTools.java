@@ -156,19 +156,23 @@ final class PhoneTools {
         };
     }
 
+    /** The same number is often saved twice, with and without the country code. Only the first one counts. */
+    static void addNumber(Map<String, Phone.Contact> found, Phone.Contact c, boolean perName) {
+        for (Phone.Contact f : found.values()) if (Brain.sameNumber(f.number, c.number) && (!perName || f.name.equals(c.name))) return;
+        found.put(c.name + "/" + c.number, c);
+    }
+
     private static Tool findContact(Phone phone) {
         return new Tool("find_contact", "Finds phone numbers in the user's contacts by name.", 1, "name", "The name or part of it, as saved. Without words like 'number' or 'phone'.") {
             @Override Out run(JSONObject args, long deadline) throws Exception {
                 String name = need(args, "name");
                 if (name.replaceAll("[^\\p{L}\\p{N}]", "").length() < 2) throw new Problem("Give at least two letters of the name.");   // never the whole address book
-                Map<String, String> lines = new LinkedHashMap<>();
-                for (Phone.Contact c : phone.contacts(name)) {
-                    String digits = c.number.replaceAll("\\D", "");
-                    String key = c.name + "/" + (digits.length() > 10 ? digits.substring(digits.length() - 10) : digits);   // the same number is often saved twice
-                    if (lines.size() < 8 && !lines.containsKey(key)) lines.put(key, clean(c.name, 60) + ": " + c.number + (c.kind.isEmpty() ? "" : " (" + clean(c.kind, 20) + ")"));
-                }
+                Map<String, Phone.Contact> found = new LinkedHashMap<>();
+                for (Phone.Contact c : phone.contacts(name)) addNumber(found, c, true);
+                List<String> lines = new ArrayList<>();
+                for (Phone.Contact c : found.values()) if (lines.size() < 8) lines.add(clean(c.name, 60) + ": " + c.number + (c.kind.isEmpty() ? "" : " (" + clean(c.kind, 20) + ")"));
                 if (lines.isEmpty()) throw new Problem("No contact matches " + Brain.shorten(name, 40) + ". Try a shorter or different spelling.", "no match");
-                return new Out(String.join("\n", lines.values()), "contacts");
+                return new Out(String.join("\n", lines), "contacts");
             }
         };
     }
@@ -192,7 +196,7 @@ final class PhoneTools {
                 StringBuilder b = new StringBuilder();
                 int shown = 0;
                 for (Phone.Event e : phone.events(from.atStartOfDay(zone).toInstant().toEpochMilli(), until.atStartOfDay(zone).toInstant().toEpochMilli())) {
-                    // Android keeps all-day events in UTC. Read in Indian time they would also show up on the next morning.
+                    // Android keeps all-day events in UTC. Read in local time they could also show up on the next or the previous day.
                     ZoneId z = e.allDay ? ZoneOffset.UTC : zone;
                     java.time.ZonedDateTime begin = Instant.ofEpochMilli(e.begin).atZone(z), end = Instant.ofEpochMilli(e.end).atZone(z);
                     if (e.allDay && (!begin.toLocalDate().isBefore(until) || !end.toLocalDate().isAfter(from))) continue;

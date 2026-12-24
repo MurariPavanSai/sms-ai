@@ -1,6 +1,6 @@
 # SMS AI
 
-Personal Android app, `com.murari.smsai`. The owner texts a question from a keypad phone to this Android phone. The app answers with Gemini by SMS. Plain Java, no libraries, no Gradle, UI built in code.
+Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone to an Android phone at home. The app answers with Gemini by SMS. "The owner" is whoever installed it. Plain Java, no libraries, no Gradle, UI built in code.
 
 ## Flow
 `SmsReceiver` (only the saved number) -> `AnswerJob` (expedited job, one at a time) -> `Brain.reply()` -> `Agent` (tool loop) -> `SmsSender` (same SIM, sent and delivery reports).
@@ -31,22 +31,29 @@ Personal Android app, `com.murari.smsai`. The owner texts a question from a keyp
 | `VoiceReady.java` | The helper reports that it started or stopped |
 | `voice/CallHelper.java`, `voice/Guard.java` | The helper, run as the shell user, and its microphone safeguard. Not part of the app |
 | `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, switch for voice calls, "Ask here" test box, key test, log |
-| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, with the fake internet and phone in `Fake.java` |
+| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, `AnywhereTest`, with the fake internet and phone in `Fake.java` |
 
 Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, VoiceService, VoiceReady, Speech, CallHelper and the other Android classes has no Android imports, so it runs in plain JVM tests.
 
 ## Building
-- SDK: `/opt/homebrew/share/android-commandlinetools` (platform android-36, build-tools 36.0.0, adb).
+- SDK (platform android-36, build-tools 36.0.0, adb) and JDK 17. `build.sh` looks in the usual places on macOS and Linux, or uses `ANDROID_HOME` and `JAVA_HOME`.
 - Steps: `aapt2 link` the manifest, `javac` (source/target 8, bootclasspath android.jar + core-lambda-stubs.jar), `d8 --min-api 26`, zip, `zipalign`, `apksigner`.
 - Sign with `signing-key.p12`, alias `smsai`. The password is in `signing-password.txt`. Git ignores both files. A different key cannot update the installed app, and uninstalling erases the owner's keys and settings.
-- `./build.sh` builds, `./build.sh test` runs the tests, `./build.sh install` updates the USB phone, `./build.sh voice` and `voice-stop` start and stop the helper for voice calls. Works on this Mac with JDK 17. Raise versionCode for each release.
+- `./build.sh` builds, `./build.sh test` runs the tests, `./build.sh install` updates the USB phone, `./build.sh voice` and `voice-stop` start and stop the helper for voice calls. Raise versionCode for each release.
 - The app's screen shows the owner's number. When reading it through adb, output only the log and the test answer.
 
-## Current behaviour (1.6)
+## For everyone, not for one person
+- **Never put a default or an example into the code that belongs to one person or one country:** no name, number, town, currency, time zone or path. Numbers in tests and hints are the reserved ones, such as +44 7700 900123.
+- The app starts empty. Without a town, the prompts say so and the model asks for it. `weather` refuses instead of guessing.
+- The number is saved with its country code (`AndroidPhone.international`, country from the SIM). `Brain.sameNumber` compares: two numbers with a country code must be equal, otherwise one may only be longer by a country code. Do not loosen this, it decides whose SMS and calls are answered.
+- The package name `com.murari.smsai` has to stay. Another name is another app to Android, and everyone would lose their keys and settings.
+- `AnywhereTest` checks all of this in a time zone far from the author's.
+
+## Current behaviour (1.7)
 - The model asks for tools itself (function calling, `store: false`, history resent). There is no separate "should I search?" call.
 - If the AI fails after a tool worked, the raw result is sent. A reply always goes out.
 - Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key).
-- Replies: 300 characters (2 SMS), or 130 if any character is outside ASCII. `toSmsText` swaps characters such as the rupee sign and curly quotes that would force the 70-character encoding.
+- Replies: 300 characters (2 SMS), or 130 if any character is outside the basic SMS alphabet (`NOT_BASIC`). `toSmsText` swaps characters such as the rupee sign and curly quotes that would force the 70-character encoding.
 - The log shows every tool with its time and source, then the total, the steps and the model. It never shows what a phone tool returned.
 
 ## Phone tools
@@ -71,7 +78,7 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 
 ## Google Search, as of 23 Dec 2026
 - The Custom Search JSON API is closed to new users and shuts down on 1 Jan 2027. Do not use it.
-- Google Search is Gemini's built-in `google_search` tool. **The owner's key cannot use it** (tested 23 Dec 2026): `gemini-2.5-flash-lite` gives 404 "no longer available to new users", the 3.x models give 429. "Test my Gemini key" in the app checks again.
+- Google Search is Gemini's built-in `google_search` tool. **A free key from December 2026 cannot use it** (tested 23 Dec 2026): `gemini-2.5-flash-lite` gives 404 "no longer available to new users", the 3.x models give 429. "Test my Gemini key" in the app checks again.
 - With billing on: Gemini 3 and newer, 5,000 free searches a month, then $14 per 1,000. All tokens are then charged too.
 - Google's terms want its search suggestions shown with the answer, which an SMS cannot do. Decide on this before turning it on.
 - Tavily (already in the app): 1,000 free basic searches a month.
@@ -80,17 +87,17 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 - `send_sms`, `reply_to_notification` and `add_calendar_event` only call `Actions.prepare`. That ends the question: the app writes the exact action and a random code to the owner, and the model's own words are dropped.
 - `Actions.answer` runs before anything else on every incoming text. Only `YES 1234` acts, on what was stored. Near misses get a hint. A text that holds the code never reaches the model.
 - One action at a time, 10 minutes, one use. 3 wrong codes cancel it, 6 in a day lock all actions until the next day. The code is hidden in the log.
-- SMS go only to saved contacts with a full number, never to short numbers. Texts that look like a one-time code are refused.
+- SMS go only to saved contacts with a full number (`Brain.fullNumber`, 8 digits), never to short numbers. Texts that look like a one-time code are refused.
 - **Keep targetSdk below 37.** From 37 on, Android 17 holds back SMS that look like codes for three hours, which would include "YES 1234". With target 34 it arrives (tested with a real SMS on 23 Dec 2026).
 
 ## Notifications
 - Only from apps the owner picked. Bank, payment, authenticator and SMS apps cannot be picked. Android itself also hides codes from apps like this one.
-- `Secrets` hides a whole chat when any message in it looks like a code or a bank message, and the owner is told how many were left out. It hides too much on purpose. Add new wordings to `NoticesTest` first.
+- `Secrets` hides a whole chat when any message in it looks like a code or a bank message, and the owner is told how many were left out. It knows codes, banks and currencies of many countries, and hides too much on purpose. Add new wordings to `NoticesTest` first.
 - Tools marked `outside()` return text by other people. After one was used, tools marked `removes()` refuse to run in the same question.
 - Answers made with `personal()` tools are logged only as "(private answer, N characters)", and so are follow-ups.
 
 ## Google Maps, as of 23 Dec 2026
-- Gemini's built-in `google_maps` tool. **The owner's key cannot use it** (same errors as Google Search), so places come from the web search.
+- Gemini's built-in `google_maps` tool. **A free key from December 2026 cannot use it** (same errors as Google Search), so places then come from the web search.
 - English only. Its terms want each source shown with its name, the words "Google Maps" and a link, right after the text. An SMS answer does not do that yet. Decide on this before turning billing on.
 
 ## Voice calls, tested 24 Dec 2026 on the Nothing A059P (Qualcomm SM7635, Android 17)
@@ -101,6 +108,7 @@ It is the Gemini calls (about 90% of the time), not the search or the network. G
 - **Microphone:** `AudioSystem.setParameters("device_mute=true;direction=tx")` mutes the microphone alone. Android's own mute would silence the AI as well (reported for Qualcomm phones, not tried here). It is repeated every second, and undone only after the call is over.
 - **Safeguard:** `Guard` listens to the left channel while the AI is silent. Half a second of sound there ends the call. **Automatic answering must never work without the mute and this check:** a faked number could otherwise listen to the room. After a change here, repeat the real test: break the mute on purpose, talk in the room, and see the call end.
 - Voice gets only `web_search`, weather and places. Never phone tools: a number can be faked, and there is no code to confirm with (key presses do not arrive as sound).
+- The voice starts with the English of the phone's country (`Live.accent`), then follows the caller's language.
 - Gemini Live: `gemini-live-1`, then `gemini-4-live`, `gemini-3.8-live`. WebSocket `BidiGenerateContent`, key in the `x-goog-api-key` header, 16 kHz in, 24 kHz out, sessions of at most 15 minutes. Free on the free plan. Paid: about $0.005 a minute in and $0.018 out. Checked 24 Dec 2026.
 - Test without a call: `adb shell "CLASSPATH=/data/local/tmp/smsai-voice.jar app_process / CallHelper test FILE.wav"` (16 kHz mono), or `CallHelper fail` for the error message. The helper's log is `/data/local/tmp/smsai-voice.log`. It never contains what was said in a real call.
 

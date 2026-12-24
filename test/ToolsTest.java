@@ -48,11 +48,11 @@ public class ToolsTest {
         f = new Fake(c -> noPlan()); has(fails(search(f, l, ""), args("query", "q")), "not available"); has(fails(search(f, l, "t"), args()), "Missing query");
 
         // --- places: Google Maps if allowed, otherwise the web search
-        f = new Fake(c -> maps(c) ? steps(new JSONObject().put("type", "google_maps_call"), textStep("Saravana Bhavan, 4.2 stars")) : pages("https://x.in/a", "tavily text"));
-        out = new Places(Google.maps(f, f, "k1", "now", "Chennai"), search(f, l, "t"), "Chennai").run(args("query", "good dosa in Mylapore"), soon());
-        has(out.text, "Saravana Bhavan"); same(out.via, "Google Maps (gemini-2.5-flash-lite)"); has(f.calls.get(0).body.getString("system_instruction"), "Chennai"); check(!f.recall("maps").isEmpty() && f.recall("google").isEmpty(), "Maps is remembered on its own");
-        f = new Fake(c -> google(c) ? noPlan() : pages("https://x.in/a", "tavily text")); Places places = new Places(Google.maps(f, f, "k1", "now", "Chennai"), search(f, l, "t"), "Chennai");
-        out = places.run(args("query", "bus from Adyar to Tambaram"), soon()); has(out.text, "not a live map"); has(out.text, "tavily text"); same(out.via, "Tavily"); same(f.count(Fake::maps), 3);
+        f = new Fake(c -> maps(c) ? steps(new JSONObject().put("type", "google_maps_call"), textStep("Casa Alfama, 4.2 stars")) : pages("https://x.in/a", "tavily text"));
+        out = new Places(Google.maps(f, f, "k1", "now", "Lisbon"), search(f, l, "t"), "Lisbon").run(args("query", "good pastry in Alfama"), soon());
+        has(out.text, "Casa Alfama"); same(out.via, "Google Maps (gemini-2.5-flash-lite)"); has(f.calls.get(0).body.getString("system_instruction"), "Lisbon"); check(!f.recall("maps").isEmpty() && f.recall("google").isEmpty(), "Maps is remembered on its own");
+        f = new Fake(c -> google(c) ? noPlan() : pages("https://x.in/a", "tavily text")); Places places = new Places(Google.maps(f, f, "k1", "now", "Lisbon"), search(f, l, "t"), "Lisbon");
+        out = places.run(args("query", "bus from Belem to Tambaram"), soon()); has(out.text, "not a live map"); has(out.text, "tavily text"); same(out.via, "Tavily"); same(f.count(Fake::maps), 3);
         places.run(args("query", "again"), soon()); same(f.count(Fake::maps), 3);
         has(fails(places, args()), "Missing query"); has(fails(new Places(Google.maps(f, f, "", "now", "x"), null, "x"), args("query", "q")), "cannot be looked up");
 
@@ -84,21 +84,21 @@ public class ToolsTest {
         f = new Fake(c -> Fake.ok("<p>" + "long ".repeat(9000) + "</p>")); check(new ReadPage(f, new Links("example.com")).run(args("url", "example.com"), soon()).text.length() <= 6000, "cut");
 
         // --- weather
-        String geo = "{\"results\":[{\"name\":\"Chennai\",\"latitude\":13.08,\"longitude\":80.27,\"country\":\"India\",\"admin1\":\"Tamil Nadu\"}]}";
+        String geo = "{\"results\":[{\"name\":\"Lisbon\",\"latitude\":13.08,\"longitude\":80.27,\"country\":\"Portugal\",\"admin1\":\"Lisboa\"}]}";
         String wx = "{\"current\":{\"time\":\"2026-12-23T19:45\",\"temperature_2m\":26.4,\"apparent_temperature\":28.0,\"relative_humidity_2m\":80,\"weather_code\":1,\"wind_speed_10m\":9.2},"
                 + "\"hourly\":{\"time\":[\"2026-12-23T20:00\",\"2026-12-23T21:00\",\"2026-12-23T22:00\",\"2026-12-23T23:00\"],\"temperature_2m\":[26.1,26,25.9,25.4],\"precipitation_probability\":[0,1,2,60],\"weather_code\":[1,1,1,61]},"
                 + "\"daily\":{\"time\":[\"2026-12-23\",\"2026-12-24\",\"2026-12-25\"],\"weather_code\":[1,61,null],\"temperature_2m_max\":[30.4,29.6,null],\"temperature_2m_min\":[22.4,23.1,22],\"precipitation_sum\":[0.0,3.4,0],"
                 + "\"precipitation_probability_max\":[5,70,10],\"wind_speed_10m_max\":[14.2,18,12],\"sunrise\":[\"2026-12-23T06:27\",\"2026-12-24T06:27\",\"2026-12-25T06:28\"],\"sunset\":[\"2026-12-23T17:48\",\"2026-12-24T17:48\",\"2026-12-25T17:49\"]}}";
-        f = new Fake(c -> Fake.ok(c.url.contains("geocoding") ? geo : wx)); out = new Weather(f, f, "Chennai, India").run(args(), soon());
-        has(out.text, "Chennai, Tamil Nadu, India"); has(out.text, "Now 26 C, feels like 28 C, mostly clear"); has(out.text, "Tomorrow, Thu 24 Dec: light rain, 23 to 30 C, rain chance 70%, rain 3.4 mm"); has(out.text, "12-23 23:00 25 C, rain chance 60%");
-        has(f.calls.get(0).url, "name=Chennai%2C+India"); has(f.calls.get(1).url, "latitude=13.08");
-        String town = geo.replace("\"name\"", "\"feature_code\":\"PPLA\",\"name\""), country = geo.replace("\"name\":\"Chennai\"", "\"feature_code\":\"PCLI\",\"name\":\"India\"");
-        f = new Fake(c -> Fake.ok(c.url.endsWith("name=Chennai") ? town : c.url.endsWith("name=India") ? country : c.url.contains("geocoding") ? "{}" : wx));
-        for (String s : new String[]{"Adyar Chennai", "Some Street, Chennai, India", "North West Chennai"}) { text = new Weather(f, f, "x").run(args("place", s), soon()).text; has(text, "No forecast for " + s + " itself. This is for Chennai"); }
-        has(fails(new Weather(f, f, "x"), args("place", "Nowhere, India")), "No place called");   // not the middle of India
-        same(new Weather(f, f, "Chennai").run(args(), soon()).text.startsWith("Chennai, Tamil Nadu"), true);
-        f = new Fake(c -> Fake.ok(c.url.contains("geocoding") ? geo : wx)); for (int i = 0; i < 3; i++) new Weather(f, f, "Chennai").run(args(), soon()); same(f.calls.size(), 4);   // looked up once
-        new Weather(f, f, "Chennai").run(args("place", "Pune"), soon()); new Weather(f, f, "Chennai").run(args(), soon()); same(f.calls.size(), 7);
+        f = new Fake(c -> Fake.ok(c.url.contains("geocoding") ? geo : wx)); out = new Weather(f, f, "Lisbon, Portugal").run(args(), soon());
+        has(out.text, "Lisbon, Lisboa, Portugal"); has(out.text, "Now 26 C, feels like 28 C, mostly clear"); has(out.text, "Tomorrow, Thu 24 Dec: light rain, 23 to 30 C, rain chance 70%, rain 3.4 mm"); has(out.text, "12-23 23:00 25 C, rain chance 60%");
+        has(f.calls.get(0).url, "name=Lisbon%2C+Portugal"); has(f.calls.get(1).url, "latitude=13.08");
+        String town = geo.replace("\"name\"", "\"feature_code\":\"PPLA\",\"name\""), country = geo.replace("\"name\":\"Lisbon\"", "\"feature_code\":\"PCLI\",\"name\":\"Portugal\"");
+        f = new Fake(c -> Fake.ok(c.url.endsWith("name=Lisbon") ? town : c.url.endsWith("name=Portugal") ? country : c.url.contains("geocoding") ? "{}" : wx));
+        for (String s : new String[]{"Belem Lisbon", "Some Street, Lisbon, Portugal", "North West Lisbon"}) { text = new Weather(f, f, "x").run(args("place", s), soon()).text; has(text, "No forecast for " + s + " itself. This is for Lisbon"); }
+        has(fails(new Weather(f, f, "x"), args("place", "Nowhere, Portugal")), "No place called");   // not the middle of Portugal
+        same(new Weather(f, f, "Lisbon").run(args(), soon()).text.startsWith("Lisbon, Lisboa"), true);
+        f = new Fake(c -> Fake.ok(c.url.contains("geocoding") ? geo : wx)); for (int i = 0; i < 3; i++) new Weather(f, f, "Lisbon").run(args(), soon()); same(f.calls.size(), 4);   // looked up once
+        new Weather(f, f, "Lisbon").run(args("place", "Pune"), soon()); new Weather(f, f, "Lisbon").run(args(), soon()); same(f.calls.size(), 7);
         f = new Fake(c -> Fake.ok("{}")); has(fails(new Weather(f, f, "x"), args("place", "Nowhereville")), "No place called Nowhereville");
         f = new Fake(c -> new Http.Response(502, "")); has(fails(new Weather(f, f, "x"), args()), "502");
         same(Weather.sky(95), "thunderstorm"); same(Weather.sky(-1), "unknown sky");

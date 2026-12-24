@@ -18,7 +18,7 @@ final class Google {
                 + "Give exact names, numbers and dates. Say when each fact was reported if you can. If sources disagree, give the newest and most official first. Report only what the results say.");
     }
     static Google maps(Http http, Brain.Store store, String key, String now, String city) {
-        return new Google(http, store, key, "google_maps", "maps", "Now: " + now + ". The user is in " + city + ". Use Google Maps to answer, in up to 200 words of plain English text. "
+        return new Google(http, store, key, "google_maps", "maps", "Now: " + now + ". " + (city.isEmpty() ? "" : "The user is in " + city + ". ") + "Use Google Maps to answer, in up to 200 words of plain English text. "
                 + "Give exact names, areas, ratings, opening hours, distances and travel times where Google Maps has them. Report only what Google Maps says.");
     }
     private Google(Http http, Brain.Store store, String key, String type, String memory, String instructions) {

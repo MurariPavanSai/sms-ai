@@ -10,13 +10,13 @@ import java.util.Locale;
 /** Everything the app remembers, in its own private storage. */
 final class Prefs implements Brain.Store {
     static final String PHONE = "phone", GEMINI = "gemini", TAVILY = "tavily", CLAUDE = "claude", CITY = "city", ENABLED = "enabled";
-    static final int DAILY_SMS_CAP = 90;   // stays under the usual 100 a day
+    static final int DAILY_SMS_CAP = 90;   // so that a fault cannot use up an SMS plan. Many allow 100 a day
     private static final Object LOCK = new Object();
     private final SharedPreferences p;
 
     Prefs(Context c) { p = c.getApplicationContext().getSharedPreferences("smsai", Context.MODE_PRIVATE); }
 
-    String get(String key) { return p.getString(key, CITY.equals(key) ? "Chennai, India" : ""); }
+    String get(String key) { return p.getString(key, ""); }
     void set(String key, String value) { p.edit().putString(key, value.trim()).apply(); }
     boolean enabled() { return p.getBoolean(ENABLED, false); }
     void setEnabled(boolean on) { p.edit().putBoolean(ENABLED, on).apply(); }

@@ -19,6 +19,6 @@ final class Places extends Tool {
         if (found != null) return found;
         if (webSearch == null) throw new Problem("Places cannot be looked up right now.");
         Out web = webSearch.run(new JSONObject().put("query", query), deadline);
-        return new Out("From a web search, not a live map, so distances and opening hours may be off. The user lives in " + city + ".\n" + web.text, web.via);
+        return new Out("From a web search, not a live map, so distances and opening hours may be off." + (city.isEmpty() ? "" : " The user lives in " + city + ".") + "\n" + web.text, web.via);
     }
 }

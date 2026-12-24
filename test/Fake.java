@@ -64,7 +64,7 @@ class Fake implements Http, Brain.Store, Phone {
     public String reply(String key, String title, String text) { return act("reply " + key + " " + title + " " + text); }
     public void addEvent(String title, String place, long begin, long end, boolean allDay) { act("event " + title + "/" + place + "/" + begin + "/" + end + "/" + allDay); }
 
-    Brain brain(String tavily, String claude) { return new Brain(this, this, this, "k\n1 ", tavily, claude, "Chennai, India"); }
+    Brain brain(String tavily, String claude) { return new Brain(this, this, this, "k\n1 ", tavily, claude, "Lisbon, Portugal"); }
     int count(Predicate<Call> p) { int n = 0; synchronized (calls) { for (Call c : calls) if (p.test(c)) n++; } return n; }
     Call last(Predicate<Call> p) { Call r = null; synchronized (calls) { for (Call c : calls) if (p.test(c)) r = c; } return r; }
 
