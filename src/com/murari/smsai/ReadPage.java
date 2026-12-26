@@ -20,8 +20,10 @@ final class ReadPage extends Tool {
         this.http = http; this.links = links;
     }
 
-    @Override Out run(JSONObject args, long deadline) throws Exception {
-        String url = Links.tidy(need(args, "url"));
+    @Override Out run(JSONObject args, long deadline) throws Exception { return read(need(args, "url"), MAX_CHARS, deadline); }
+
+    Out read(String address, int max, long deadline) throws Problem, java.io.IOException {
+        String url = Links.tidy(address);
         if (url == null) throw new Problem("That is not a web address.");
         if (!links.allowed(url)) throw new Problem("Only links from the user or from web_search results can be opened.");
         for (int hop = 0; hop < MAX_HOPS; hop++) {
@@ -34,7 +36,7 @@ final class ReadPage extends Tool {
             if (r.code != 200) throw new Problem("The site answered with code " + r.code + ". Try another page.");
             String text = mainText(r.body);
             if (text.length() < 80) throw new Problem("The page has no readable text. Try another page.");
-            return new Out(Brain.shorten(text, MAX_CHARS), URI.create(url).getHost());
+            return new Out(Brain.shorten(text, max), URI.create(url).getHost());
         }
         throw new Problem("The page keeps forwarding. Try another page.");
     }

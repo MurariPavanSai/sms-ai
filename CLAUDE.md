@@ -1,4 +1,4 @@
-# SMS AI
+# Dotline
 
 Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone to an Android phone at home. The app answers with Gemini by SMS. "The owner" is whoever installed it. Plain Java, no libraries, no Gradle, UI built in code.
 
@@ -23,6 +23,9 @@ Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone 
 | `Reminders.java`, `ReminderAlarm.java` | The one saved list of reminders and tasks, and the alarm that texts due reminders, starts due tasks and books the next one |
 | `Every.java` | Rules for repeating, such as `12345 07:00` or `M15 09:30` |
 | `Tasks.java`, `TaskJob.java` | The tools that start tasks, their limits, prompts and confirmations, what is running now, and the job that runs one task |
+| `Story.java` | Deep research: plan, collect, prove, connect, tell, check. See `docs/RESEARCH.md` |
+| `Report.java` | Finished researches: chapters for SMS, text to share, page with the whole work |
+| `ResearchActivity.java`, `ReportActivity.java` | The Research page: the list with live state, and one research in full |
 | `Handover.java` | What a caller may pass on: a text to the owner, or a request that is handled like an SMS |
 | `ReadPage.java`, `Links.java` | Opens a page and returns its text. Only links from the owner or from search results of the same question |
 | `Weather.java` | Open-Meteo, no key. Remembers up to 10 places |
@@ -34,7 +37,7 @@ Android app, `com.murari.smsai`. Its owner texts a question from a keypad phone 
 | `VoiceReady.java` | The helper reports that it started or stopped |
 | `voice/CallHelper.java`, `voice/Guard.java` | The helper, run as the shell user, and its microphone safeguard. Not part of the app |
 | `MainActivity.java` | The one screen: number, keys, switch, one switch per phone tool, switch for voice calls, "Ask here" test box, key test, log |
-| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `TasksTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, `AnywhereTest`, with the fake internet and phone in `Fake.java` |
+| `test/` | `BrainTest`, `AgentTest`, `ToolsTest`, `PhoneToolsTest`, `TasksTest`, `StoryTest`, `ActionsTest`, `NoticesTest`, `LiveTest`, `GuardTest`, `AnywhereTest`, with the fake internet and phone in `Fake.java` |
 
 Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, TaskJob, VoiceService, VoiceReady, Speech, CallHelper and the other Android classes has no Android imports, so it runs in plain JVM tests.
 
@@ -52,7 +55,7 @@ Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, TaskJ
 - The package name `com.murari.smsai` has to stay. Another name is another app to Android, and everyone would lose their keys and settings.
 - `AnywhereTest` checks all of this in a time zone far from the author's.
 
-## Current behaviour (1.8)
+## Current behaviour (1.9)
 - The model asks for tools itself (function calling, `store: false`, history resent). There is no separate "should I search?" call.
 - If the AI fails after a tool worked, the raw result is sent. A reply always goes out.
 - Texts: `M` more, `N` new conversation, `+` stronger model, `++` Claude (needs a paid key), `TASKS`, `STOP 2`. `TASKS` and `STOP` work without the AI.
@@ -68,17 +71,34 @@ Everything except Net, Prefs, AndroidPhone, NoticeListener, ReminderAlarm, TaskJ
 - Contacts need at least two letters, so nobody can ask for the whole address book.
 
 ## Tasks
-- Way: tool -> `Reminders` list -> alarm -> `TaskJob` -> `Brain.work(id)` -> SMS. Kinds: RESEARCH, LOOKUP, WATCH.
+- Way: tool -> `Reminders` list -> alarm -> `TaskJob` -> `Brain.work(id)` -> SMS. Kinds: RESEARCH, STORY (deep research), LOOKUP, WATCH.
 - **A task works while nobody watches, so it may only look things up.** It gets the web tools and those marked `looks()`. RESEARCH gets only the web tools. Never mark a tool `looks()` that sends, saves, changes or deletes something.
 - Tools marked `plans()` refuse to run after text from outside was read in the same question, so a page cannot plant a task that lasts. `start_research` is not marked, because it ends after one run and has no private tools.
 - Limits: 5 researches a day, 3 watches, 10 tasks, 4 checks a day. `Agent.Limits` holds rounds, calls and time for each kind.
 - Quick models stop after one search if you let them (seen live). `Limits.least` sends them back up to three times until they made 8 look-ups and opened a page.
-- The second look (`Brain.investigate`) is made for RESEARCH, and for a WATCH that says yes. If it fails for a WATCH, nothing is sent and it checks again later. **It never uses `gemini-4-hydrogen`:** a free key gets 20 requests a day for it (429 seen 24 Dec 2026), and they belong to the owner's `+`.
+- The second look (`Brain.investigate`) is made for RESEARCH, and for a WATCH that says yes. If it fails for a WATCH, nothing is sent and it checks again later. **It never uses `gemini-4-hydrogen`:** a free key gets 20 requests a day for it (429 seen 24 Dec 2026), and they belong to the owner's `+`. Only a deep research may use it, three times.
 - Failures: up to 3 tries, 6 for a WATCH, then the owner is told. More than 6 hours late, a repeating task says that it was missed.
 - Every task has to be visible on the screen and have a Stop button. `Tasks.RUNNING` holds what runs now. While something runs, only the text on the screen changes. Drawing the buttons again every second made taps on Stop get lost.
 - Stop has to end the work, not only hide it: `Brain.whileListed` refuses the internet to a task that is no longer in the list. Before that, a stopped research went on for 42 seconds. The screen shows "is stopping" until it has ended.
 - Numbers go from 1 to 99 and are not used again at once, so `STOP 2` cannot hit a newer task.
 - Only texts the owner typed may contain links to open (`typed`). Results of tasks and requests from calls do not count.
+
+## Deep research
+- `Story.next(s)` does one step on a JSON state, which is saved under `story` + number after every step. A run works for about 4 minutes, then makes room for other tasks and goes on. An app update in the middle was survived on the phone.
+- **The models get no tools.** The app searches, opens pages and checks. Never give them one: they read pages by strangers.
+- **`Story.proven` is the core promise:** the quote is on the page word for word, and every number of the claim is in the quote. A year may come from elsewhere on the page only if the quote has none, and a name has to be on the page. Do not loosen it to get more facts.
+- `Story.lost` compares limiting words (senior, up to, projected, average, a country) of a source with the text that uses its number. A headline once promised beginners the pay of senior people. It only knows English, and stays quiet for other languages.
+- A deep research gets only the country (`Story.home`), never the whole city setting.
+- `Story.proves` decides whether the reader is told "a source says so". Models like to connect things that have nothing to do with each other.
+- **Strong and quick models start at the same time.** Waiting for the strong ones was tried on 25 Dec 2026: ten failures in 23 minutes, some hanging for 170 s, then a quick model needed 17 s.
+- Up to three questions are worked on side by side. Each has its own `Found`, and the results are added one after the other. `org.json` is not safe for writing from several threads.
+- The second query of a question is searched only on the website of an institution that the model names (`site`). Before that, the sources were mostly small blogs.
+- Reddit pages are never opened: Reddit does not allow it. Its posts come from the search as "what someone says", and never prove a link.
+- Finished researches are files in the app's own storage (`Phone.saveFile`), not in the settings, because those are written anew with every line of the log.
+- The page is shown in a WebView without scripts, network and file access. Everything goes through `Report.safe`.
+
+## The name
+- The app is called Dotline since 1.9, before that SMS AI. The package `com.murari.smsai`, the settings file `smsai`, the key alias and the helper's file names keep the old name, because changing them would lose everyone's data.
 
 ## Where the time goes
 It is the Gemini calls (about 90% of the time), not the search or the network. Gemini calls took 1 to 10 s and sometimes hung.

@@ -29,7 +29,7 @@ public final class NoticeListener extends NotificationListenerService {
         for (int i = 0; i < 30 && live == null; i++) SystemClock.sleep(100);
         NoticeListener l = live;
         StatusBarNotification[] all = l == null ? null : l.getActiveNotifications();
-        if (all == null) throw new Tool.Problem("Android is not giving access to notifications right now. Turning the switch off and on in the SMS AI app can help.");
+        if (all == null) throw new Tool.Problem("Android is not giving access to notifications right now. Turning the switch off and on in the Dotline app can help.");
         return all;
     }
 }

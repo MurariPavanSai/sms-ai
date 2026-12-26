@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds, tests and installs SMS AI without Gradle.
-#   ./build.sh           build and sign out/SMS-AI.apk
+# Builds, tests and installs Dotline without Gradle.
+#   ./build.sh           build and sign out/Dotline.apk
 #   ./build.sh test      run the unit tests on this computer
 #   ./build.sh install   build, then update the app on the USB phone (keeps its data)
 #   ./build.sh voice     start the helper for voice calls on the USB phone. Needed again after each restart
@@ -24,7 +24,7 @@ ADB="$SDK/platform-tools/adb"
 PKG=com.murari.smsai
 KEY=signing-key.p12              # these two stay on your computer. Git ignores them
 PASS_FILE=signing-password.txt
-APK=out/SMS-AI.apk
+APK=out/Dotline.apk
 export KEY_PASS="${KEY_PASS:-$(cat "$PASS_FILE" 2>/dev/null || true)}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -38,7 +38,7 @@ make_key() {
   [ ! -e "$KEY" ] && [ ! -e "$PASS_FILE" ] || die "A signing key is already here. A new one could not update the app on your phone."
   (umask 077; openssl rand -hex 16 > "$PASS_FILE")
   KEY_PASS="$(cat "$PASS_FILE")" "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEY" -storetype PKCS12 -alias smsai -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=SMS AI" -storepass:env KEY_PASS
+    -dname "CN=Dotline" -storepass:env KEY_PASS
   echo "Created $KEY and $PASS_FILE. Keep a copy of both: without them you cannot update the installed app."
 }
 
@@ -70,7 +70,7 @@ run_tests() {
   # Only the classes without Android code are pulled in. The suites do not share anything, so they run side by side.
   "$JAVA_HOME/bin/javac" -encoding UTF-8 -nowarn -sourcepath src -cp "$json" -d out/test test/*.java voice/Guard.java
   local pids=() failed=0 suite pid
-  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest TasksTest ActionsTest NoticesTest LiveTest GuardTest AnywhereTest; do
+  for suite in BrainTest AgentTest ToolsTest PhoneToolsTest TasksTest StoryTest ActionsTest NoticesTest LiveTest GuardTest AnywhereTest; do
     "$JAVA_HOME/bin/java" -cp "out/test:$json" "$PKG.$suite" & pids+=($!)
   done
   for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

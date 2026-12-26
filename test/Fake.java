@@ -55,6 +55,10 @@ class Fake implements Http, Brain.Store, Phone {
     public List<Phone.Missed> missedCalls(long since) { asked.add("calls " + since); return missed; }
     public String status() { asked.add("status"); return "Battery 80%"; }
     public void wakeAt(long t) { wake = t; }
+    final Map<String, String> files = Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    public void saveFile(String name, String text) { files.put(name, text); }
+    public String readFile(String name) { return files.getOrDefault(name, ""); }
+    public void deleteFile(String name) { files.remove(name); }
     final List<Phone.Notice> notices = new ArrayList<>();
     final List<String> did = new ArrayList<>();   // everything that reached the outside world
     String refusal; RuntimeException crash;

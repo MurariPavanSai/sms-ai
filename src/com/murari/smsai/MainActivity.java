@@ -46,7 +46,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     private final List<TextView> taskLines = new ArrayList<>();
     private TextView status, voiceStatus, testResult, log;
     private Switch power, voice;
-    private Button allowSms, allowBattery, tryButton, testKey, pickApps;
+    private Button allowSms, allowBattery, tryButton, testKey, pickApps, research;
     private Phone.Part wanted;   // waiting for the owner to come back from Android's notification page
     private EditText phone, gemini, tavily, claude, city, question;
     private final Map<Phone.Part, Switch> tools = new EnumMap<>(Phone.Part.class);
@@ -84,6 +84,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         tasks = new LinearLayout(this);
         tasks.setOrientation(LinearLayout.VERTICAL);
         page.addView(tasks, wide());
+        research = button("Research", v -> startActivity(new Intent(this, ResearchActivity.class)));
 
         heading("Phone tools");
         text("Each one works only while its switch is on. What it finds is sent to Gemini to write the answer. On the free plan, Google may use that to improve its products.", 14);
@@ -157,7 +158,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     private void askNotifications(Phone.Part part) {
         wanted = part;
         new AlertDialog.Builder(this).setTitle(part.label + " needs Android's notification access")
-                .setMessage("Android has its own page for this. Turn on SMS AI there and come back.\n\nIf Android says 'Restricted setting': open the app's settings, tap the three dots at the top right, tap 'Allow restricted settings', and try again.\n\nSMS AI only looks at the apps you choose, only when you ask, and keeps nothing.")
+                .setMessage("Android has its own page for this. Turn on Dotline there and come back.\n\nIf Android says 'Restricted setting': open the app's settings, tap the three dots at the top right, tap 'Allow restricted settings', and try again.\n\nDotline only looks at the apps you choose, only when you ask, and keeps nothing.")
                 .setPositiveButton("Open the page", (d, w) -> {
                     Intent page = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
                     if (Build.VERSION.SDK_INT >= 30) page = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(this, NoticeListener.class).flattenToString());
@@ -254,6 +255,8 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     /** Everything that runs, waits or has just ended. While something runs, its text changes every second. The buttons stay, so that no tap on Stop gets lost. */
     private void showTasks() {
         tasks.removeCallbacks(tick);
+        int finished = Report.all(prefs).size();
+        research.setText(finished == 0 ? "Research" : "Research (" + finished + " finished)");
         Reminders list = new Reminders(prefs, new AndroidPhone(this, prefs));
         List<Reminders.Item> all = list.all();
         List<String[]> ended = list.ended();
@@ -377,7 +380,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
         if (prefs.get(Prefs.PHONE).isEmpty()) { phone.setError("Enter the keypad phone's number"); phone.requestFocus(); return; }
         if (!hasSms()) { toast("Allow the SMS permission first"); return; }
         try {
-            SmsSender.send(this, prefs, prefs.get(Prefs.PHONE), "SMS AI is ready. Text any question to this number.", -1, "SMS AI is ready.");
+            SmsSender.send(this, prefs, prefs.get(Prefs.PHONE), "Dotline is ready. Text any question to this number.", -1, "Dotline is ready.");
             toast("Sending. The log shows the result.");
         } catch (Exception e) {
             prefs.log("Test SMS failed: " + e);
@@ -385,7 +388,7 @@ public final class MainActivity extends Activity implements SharedPreferences.On
     }
 
     private void shareLog() {
-        String text = "SMS AI " + version() + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + prefs.logText();
+        String text = "Dotline " + version() + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + prefs.logText();
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share log"));
     }
 

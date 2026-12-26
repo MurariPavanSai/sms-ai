@@ -19,7 +19,7 @@ final class Reminders {
     private static final Object LOCK = new Object();
 
     /** REMIND texts the owner's own words. The others are tasks: they look something up and text what they found, see Tasks. */
-    enum Kind { REMIND, LOOKUP, WATCH, RESEARCH }
+    enum Kind { REMIND, LOOKUP, WATCH, RESEARCH, STORY }
 
     static final class Item {
         final int id, tries; final Kind kind; final long at, until; final String text, every, last;
@@ -28,7 +28,7 @@ final class Reminders {
         Item(int id, Kind kind, long at, String text, String every, long until, int tries, String last) { this.id = id; this.kind = kind; this.at = at; this.text = text; this.every = every; this.until = until; this.tries = tries; this.last = last; }
         boolean task() { return kind != Kind.REMIND; }
         String line() {
-            return "#" + id + " " + (kind == Kind.RESEARCH ? "research, under way" : kind == Kind.WATCH ? "watching until " + day(until) : (every.isEmpty() ? when(at) : Every.words(every)) + (kind == Kind.LOOKUP ? ", look up" : "")) + ": " + text;
+            return "#" + id + " " + (kind == Kind.RESEARCH ? "research, under way" : kind == Kind.STORY ? "deep research, under way" : kind == Kind.WATCH ? "watching until " + day(until) : (every.isEmpty() ? when(at) : Every.words(every)) + (kind == Kind.LOOKUP ? ", look up" : "")) + ": " + text;
         }
     }
 
@@ -63,7 +63,7 @@ final class Reminders {
             List<Item> items = all();
             int tasks = 0, watches = 0;
             for (Item i : items) {
-                boolean sameTime = i.at == at || kind == Kind.WATCH || kind == Kind.RESEARCH;   // these two start when they are asked for
+                boolean sameTime = i.at == at || kind == Kind.WATCH || kind == Kind.RESEARCH || kind == Kind.STORY;   // these start when they are asked for
                 if (i.kind == kind && i.text.equals(text) && i.every.equals(every) && sameTime) return i;   // Android ran the same question twice
                 if (i.task()) tasks++;
                 if (i.kind == Kind.WATCH) watches++;
@@ -103,6 +103,7 @@ final class Reminders {
             if (gone == null) return false;
             items.remove(gone);
             save(items);
+            if (gone.kind == Kind.STORY) store.remember(Tasks.STORY + id, "");   // what was collected so far
             if (gone.task()) {
                 JSONArray kept = new JSONArray().put(new JSONObject().put("text", "#" + id + " " + gone.text).put("how", stamp(how)));
                 List<String[]> old = ended();

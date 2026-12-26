@@ -110,7 +110,7 @@ final class Gemini implements Agent.Chat {
         a.thread = new Thread(() -> {
             try {
                 if (pauseMs > 0) Thread.sleep(pauseMs);
-                a.reply = post(http, key, model, body, Math.min(30_000, Tool.left(deadline)));
+                a.reply = post(http, key, model, body, Math.min(strong ? 60_000 : 30_000, Tool.left(deadline))   /* strong models need longer for long material: they were cut off at 30 s */);
                 if (text(a.reply).isEmpty() && (!mayUseTools || calls(a.reply).isEmpty())) throw new Brain.ApiException(model, 200, "empty answer, status " + a.reply.optString("status"));
             } catch (Exception e) {
                 a.problem = e;

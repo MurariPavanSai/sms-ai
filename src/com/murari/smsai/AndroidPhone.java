@@ -105,6 +105,15 @@ final class AndroidPhone implements Phone {
                 + (sim.getNetworkOperatorName().isEmpty() ? "none" : sim.getNetworkOperatorName()) + (s == null ? "" : ", signal " + s.getLevel() + " of 4") + ". SMS sent today: " + prefs.smsUsedToday() + " of " + Prefs.DAILY_SMS_CAP + ".";
     }
 
+    private java.io.File file(String name) { return new java.io.File(c.getFilesDir(), "research-" + name); }
+    @Override public void saveFile(String name, String text) throws java.io.IOException {
+        try (java.io.OutputStream o = new java.io.FileOutputStream(file(name))) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+    }
+    @Override public String readFile(String name) {
+        try { return new String(java.nio.file.Files.readAllBytes(file(name).toPath()), java.nio.charset.StandardCharsets.UTF_8); } catch (java.io.IOException e) { return ""; }
+    }
+    @Override public void deleteFile(String name) { file(name).delete(); }
+
     @Override public void wakeAt(long time) {
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         PendingIntent alarm = PendingIntent.getBroadcast(c, 0, new Intent(c, ReminderAlarm.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -127,7 +136,7 @@ final class AndroidPhone implements Phone {
     /** What is waiting from the picked apps. Nothing is kept: this asks Android each time. */
     private List<StatusBarNotification> picked() throws Tool.Problem {
         Set<String> apps = prefs.noticeApps();
-        if (apps.isEmpty()) throw new Tool.Problem("The user has not chosen any apps yet. That is done in the SMS AI app on the home phone, under Read notifications.");
+        if (apps.isEmpty()) throw new Tool.Problem("The user has not chosen any apps yet. That is done in the Dotline app on the home phone, under Read notifications.");
         List<StatusBarNotification> found = new ArrayList<>();
         for (StatusBarNotification s : NoticeListener.waiting(c)) {
             Notification n = s.getNotification();

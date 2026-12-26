@@ -36,10 +36,10 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Carries the sound of a phone call between Android and SMS AI. Android lets only a program started over USB (the "shell" user)
+ * Carries the sound of a phone call between Android and Dotline. Android lets only a program started over USB (the "shell" user)
  * hear a call and speak into it, so this runs with app_process and is no app. It never sees a key and saves no sound.
  *
- *   serve                   waits for calls. SMS AI decides which ones may be answered
+ *   serve                   waits for calls. Dotline decides which ones may be answered
  *   test FILE.wav ...       no call: plays each file (16 kHz mono) to the AI as if a caller said it, and times the replies
  *   fail                    no call: measures the message a caller hears when Gemini cannot be reached
  *   free                    switches this phone's microphone back on, after the helper was stopped
@@ -132,7 +132,7 @@ public final class CallHelper {
         }
     }
 
-    // --- the line to SMS AI
+    // --- the line to Dotline
     private static final class Line {
         final Socket socket; final DataInputStream in; final DataOutputStream out;
         final Queue queue = new Queue();
@@ -146,7 +146,7 @@ public final class CallHelper {
             StringBuilder token = new StringBuilder(); for (byte b : secret) token.append(String.format(Locale.ROOT, "%02x", b));
             try (ServerSocket door = new ServerSocket(0, 4, InetAddress.getByAddress(new byte[]{127, 0, 0, 1}))) {
                 String said = am("start-foreground-service", "-n", "com.murari.smsai/.VoiceService", "--ei", "port", "" + door.getLocalPort(), "--es", "token", token.toString(), "--es", "test", test == null ? "" : test);
-                if (said.contains("Error")) throw new IOException("SMS AI did not start: " + said.replace(token, "..."));
+                if (said.contains("Error")) throw new IOException("Dotline did not start: " + said.replace(token, "..."));
                 long end = SystemClock.elapsedRealtime() + 8000;
                 Socket found = null; DataInputStream from = null;
                 while (found == null) {
@@ -241,7 +241,7 @@ public final class CallHelper {
         } finally { line.close(); }
     }
 
-    /** From here on this helper owns the call, and ends it when SMS AI is finished. */
+    /** From here on this helper owns the call, and ends it when Dotline is finished. */
     private static void talk(Line line) throws Exception {
         long start = SystemClock.elapsedRealtime(); boolean muted = mic(false);
         AudioRecord ears = null; AudioTrack mouth = null; Guard guard = new Guard();
@@ -290,7 +290,7 @@ public final class CallHelper {
         }
     }
 
-    /** Asks SMS AI for the message a caller hears when Gemini cannot be reached. */
+    /** Asks Dotline for the message a caller hears when Gemini cannot be reached. */
     private static void fail() throws Exception {
         long start = SystemClock.elapsedRealtime(); Line line = new Line("", "fail");
         while (!line.finished && !line.over && SystemClock.elapsedRealtime() - start < 15000) Thread.sleep(20);

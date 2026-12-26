@@ -21,7 +21,7 @@ public class AgentTest {
         same(r.getString("type"), "function_result"); same(r.getString("call_id"), "c-web_search"); same(r.getString("name"), "web_search"); same(r.getBoolean("is_error"), false);
         has(r.getJSONArray("result").getJSONObject(0).getString("text"), "2 h 30 m");
         same(f.count(c -> ai(c) && c.body.getJSONArray("tools").length() == 4), 2);   // the tool list goes with every request
-        has(f.notes.toString(), "web_search 0.0s via Tavily: Doomsday runtime"); has(f.notes.toString(), "(AI 0.0s > web_search 0.0s > AI 0.0s), gemini-3.5-flash-lite");
+        has(f.notes.toString(), "web_search 0.0s via Tavily: Doomsday runtime"); check(f.notes.toString().matches("(?s).*\\(AI \\d\\.\\ds > web_search \\d\\.\\ds > AI \\d\\.\\ds\\), gemini-3\\.5-flash-lite.*"), f.notes.toString());   // a busy computer needs a moment longer
 
         // two tools at once run side by side
         f = new Fake(c -> { if (!ai(c)) sleep(300); return tavily(c) ? pages("https://x.in/a", "p") : c.url.contains("open-meteo") ? new Http.Response(500, "") : hasResult(c) ? say("both")

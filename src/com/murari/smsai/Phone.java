@@ -51,6 +51,11 @@ interface Phone {
     String status();
     /** Calls the app at this time, even after a restart of the phone. 0 for never. */
     void wakeAt(long time);
+    /** Texts of this app, in its own storage that no other app can read. */
+    void saveFile(String name, String text) throws java.io.IOException;
+    /** Empty if there is none. */
+    String readFile(String name);
+    void deleteFile(String name);
     /** From the apps the owner picked, newest first. */
     List<Notice> notices() throws Tool.Problem;
 

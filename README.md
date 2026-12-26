@@ -1,8 +1,8 @@
-# SMS AI
+# Dotline
 
 **Carry a simple phone. Leave the smartphone at home. Still get answers.**
 
-SMS AI turns an Android phone you leave at home into an assistant you can text. Send it a question from any keypad phone, and it replies by SMS. It can search the web, check the weather, set reminders, find a contact, read your calendar, and tell you what is waiting on WhatsApp. It can also work on something while you do other things, and text you the result.
+Dotline turns an Android phone you leave at home into an assistant you can text. Send it a question from any keypad phone, and it replies by SMS. It can search the web, check the weather, set reminders, find a contact, read your calendar, and tell you what is waiting on WhatsApp. It can also research a topic while you do other things, and tell you the result as a story.
 
 You can also **call** the phone at home and talk to Gemini, if your phone supports it. See [Voice calls](#voice-calls).
 
@@ -30,7 +30,7 @@ A smartphone is useful for a few minutes a day and distracting for hours. You op
 
 Many people try a simple phone and give up, because a few things are hard to live without: a quick search, directions, a reminder, a contact's number, knowing if someone important wrote.
 
-SMS AI separates the two. **You keep the answers and leave the feed behind.**
+Dotline separates the two. **You keep the answers and leave the feed behind.**
 
 - **You ask, it answers, and it stops.** There is nothing to scroll, no suggestions and no "you may also like".
 - **It never starts a conversation.** The only messages it sends on its own are reminders and results you asked for, and you can end each of them with one text.
@@ -58,6 +58,7 @@ SMS AI separates the two. **You keep the answers and leave the feed behind.**
 | Places and directions | `good bakery near the central station` |
 | Reminders, once or repeating, which survive a restart | `remind me in 20 min to check the stove`, `every day 8am take tablets` |
 | Research that takes a few minutes | `research the best phone for my parents` |
+| Deep research, told as a story that connects the dots | `deep research: how do I become an AI engineer` |
 | Looking something up at a set time | `every day 7am weather and first meeting` |
 | Watching for something | `tell me when tickets for the final are on sale` |
 | Notes | `note gas booking 12345`, later `what did I note about gas` |
@@ -86,17 +87,32 @@ It replies in the language you write in. An SMS holds fewer characters in script
 
 ## Tasks
 
-A task works without you and texts you when there is something to say. There are three kinds:
+A task works without you and texts you when there is something to say. There are four kinds:
 
 | Kind | What it does | Limits |
 |---|---|---|
 | Research | Searches several times, opens pages, checks its own draft, then texts you the conclusion. `M` gives more | 5 a day, about 5 minutes each |
+| **Deep research** | Plans questions from many sides, collects facts and proves them, connects them by cause and effect, and tells them as a story in chapters | 2 a day, 15 a month, about 5 to 30 minutes each |
 | Planned look-up | Looks something up at the time you set, once or repeating: daily, on certain weekdays, or monthly | Not more often than once a day |
 | Tell me when | Checks at 8, 12, 16 and 20 o'clock and texts you once, when it has happened | 3 at a time, for two weeks unless you say otherwise, 60 days at most |
 
 **You can see all of them on the app's screen**, under **Tasks and reminders**: what runs right now and its last step, when each one runs next, how it went last time, and a **Stop** button for each. Stop ends the work at once, and nothing is sent. The log below shows every search and every page a task opened. By text, `TASKS` and `STOP 2` do the same.
 
-**A task can look things up, and nothing else.** It cannot send a message to anyone, change your calendar, set reminders or start other tasks. Research uses only the web, never your contacts, notes or messages.
+### Deep research
+
+Most AI research searches a few times and writes a summary. This works more like a person who makes a documentary:
+
+1. **It looks for the puzzle** behind your question, and writes eight questions from different sides: what changed, who decides, who pays, what is really asked for, what people report who did it, what speaks against it, and what you should do.
+2. **It collects facts, and the app proves them.** The words of each fact must be on the page, or the fact is thrown out. The AI cannot talk its way around this.
+3. **It looks for gaps** and searches once more.
+4. **It connects the dots** in a chain of because, but and so. You can see for each link whether a source says it or whether it is a conclusion.
+5. **It tells the story** in chapters. An expert and a beginner, both played by the AI, look for mistakes and for words nobody explained. Numbers that no fact supports are cut out by the app.
+
+By SMS you get the answer first, and `M` brings one chapter after the other. **On the app's screen, tap Research** to see all of it: what is being worked on right now, live, and every finished research with all questions, searches, facts, quotes and sources. You can also ask about it later: `what did the research say about salaries?`
+
+The method, the design and its limits are in [docs/RESEARCH.md](docs/RESEARCH.md).
+
+**A task can look things up, and nothing else.** It cannot send a message to anyone, change your calendar, set reminders or start other tasks. Research uses only the web, never your contacts, notes or messages. In a deep research the AI has no tools at all: it writes text, and the app decides what to search and open.
 
 If the AI or the internet is down, a task tries again and tells you if it had to give up. All results count towards the 90 SMS a day.
 
@@ -129,7 +145,7 @@ Then switch on **Answer calls from my keypad phone** in the app. After every res
 ```mermaid
 flowchart LR
     A[Keypad phone] -- SMS --> B[Android phone at home]
-    B --> C{SMS AI app}
+    B --> C{Dotline app}
     C <--> D[Gemini decides what to look up]
     C <--> E[Web, weather, places]
     C <--> F[Reminders, notes, contacts, calendar, notifications]
@@ -156,7 +172,7 @@ You need:
 
 ### 1. Get the app onto the Android phone
 
-**With the app file.** If someone you trust gave you `SMS-AI.apk`, open it on the Android phone and allow the installation. You need no computer.
+**With the app file.** If someone you trust gave you `Dotline.apk`, open it on the Android phone and allow the installation. You need no computer.
 
 **Or build it yourself.** You need a Mac or Linux computer with JDK 17 and the Android command line tools, with `platforms;android-36`, `build-tools;36.0.0` and `platform-tools`. Connect the phone by USB, allow USB debugging, and run:
 
@@ -204,6 +220,7 @@ For voice calls:
 - To answer, the app sends your question and what the tools found to Google Gemini. **On Gemini's free plan, Google may use that text to improve its products.** That includes messages, contacts or calendar entries you ask about. If you do not want this, leave those switches off or use a paid key.
 - In a voice call, the sound of your voice goes to Google Gemini, under the same rules. The app keeps no recording and does not log your words. A request you pass on is handled like an SMS, so what it searches for is in the log.
 - Tasks send the same kind of text to Gemini each time they run, also while you are asleep.
+- Finished researches stay in the app's own storage. No other app can read them, unless you share one.
 - Web searches go to Tavily, and weather requests to Open-Meteo.
 - SMS itself is not encrypted. Your mobile operator can read it. Do not text passwords.
 
@@ -213,13 +230,15 @@ The app is free. You pay your normal SMS rates for replies from the home phone, 
 
 ## Status
 
-Version 1.8, used so far on one phone with Android 17 and one mobile network. It is built for Android 8 and newer, but other versions and phones are untested.
+Version 1.9, used so far on one phone with Android 17 and one mobile network. It is built for Android 8 and newer, but other versions and phones are untested.
 
 | Part | State |
 |---|---|
 | Questions and answers by real SMS | Works. Most answers take 2 to 15 seconds |
 | Reminders | Tested with a real SMS. After a restart they are booked again. Repeating ones: the first SMS came on time and the next day was booked. Not yet watched over several days |
 | Research, planned look-ups, "tell me when" | Each tested on the phone, with the result as a real SMS. Not yet used for days on end |
+| Deep research | Three full runs on the phone, each with a finished story as SMS and on the screen. The stories were read, and their key facts compared with the quotes. What was wrong is listed in [docs/RESEARCH.md](docs/RESEARCH.md). The checks for years, countries and private pages came after the third run: tried on its facts, but not in a run of their own |
+| The Research page | Seen on the phone with a running and a finished research |
 | The list of tasks on the screen, and its Stop button | Tested while a task was running: nothing was sent. That Stop also ends the searching at once is newer, and only covered by automatic tests |
 | Passing a request on during a call | Tested in one real call: a research and a "text me that", both arrived as SMS |
 | Reading contacts, calendar, missed calls and notifications | Tested on the phone |
@@ -235,7 +254,8 @@ Known limits:
 
 - One owner and one number per phone.
 - One task works at a time, so a planned look-up can be a few minutes late when another task is busy. Android may also delay it a little.
-- The free plan of Gemini is often busy. Then another model checks the research, and the result can be weaker.
+- The free plan of Gemini is often busy. Then a quicker model does the research, and the result can be weaker.
+- "The words are on the page" does not mean that the page is right. Look at the sources before you act on something.
 - After a restart, the Android phone has to be unlocked once before the app works. For voice calls, the helper also has to be started again.
 - Places come from a web search on a free Gemini key, not from a live map. Check opening hours and distances.
 - AI makes mistakes. Do not rely on it for medical, legal, money or emergency matters. **For an emergency, call.**
@@ -247,6 +267,8 @@ None of this is built yet. If you want to help, these would make life with a sim
 - **Important people only.** One SMS when a person you chose writes, with quiet hours. Everyone else waits.
 - **Family mode.** A few trusted numbers on one home phone, each with their own notes and limits.
 - **Voice without a computer.** Calls work now, but the helper has to be started from a computer after every restart. That is too hard for most families.
+- **More services by voice and SMS**, such as lists, mail or lights at home. What is possible, and what is not, is in [docs/CONNECTORS.md](docs/CONNECTORS.md).
+- **Listening to a story.** Call the phone and let it tell you a finished research.
 - **Buses and trains.** Live timings, which matter most to people without a map in their hand.
 - **More languages.** Short commands and answers, tested by people who speak them.
 
@@ -257,8 +279,8 @@ A good test for any new idea: **does it give someone their answer and let them p
 Plain Java, no libraries, no Gradle. `build.sh` calls the Android tools directly.
 
 ```bash
-./build.sh           # build and sign out/SMS-AI.apk
-./build.sh test      # over 2,600 checks with a fake internet and a fake phone
+./build.sh           # build and sign out/Dotline.apk
+./build.sh test      # over 3,400 checks with a fake internet and a fake phone
 ./build.sh install   # update the app on the USB phone and keep its data
 ```
 
@@ -269,6 +291,7 @@ The tests need the `org.json` library. The script looks for it in the Gradle cac
 | `src/com/murari/smsai/` | The app. Everything except the Android classes runs in plain Java tests |
 | `voice/` | The helper for voice calls. It runs outside the app |
 | `test/` | Test suites, and the fakes they use |
+| `docs/` | How deep research works, and which connectors could follow |
 | [`CLAUDE.md`](CLAUDE.md) | What each file does, API facts, and the rules that must not be broken |
 
 To add a tool, start with `Tool.java` and one of the short tools in `PhoneTools.java`. Anything that reaches other people has to go through `Actions.java`.

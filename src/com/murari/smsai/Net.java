@@ -65,7 +65,7 @@ final class Net implements Http {
             for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
             if (json == null) {
                 c.setInstanceFollowRedirects(false);
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; SMS-AI/1.2)");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; Dotline/1.9)");
                 c.setRequestProperty("Accept", "text/html,text/plain,application/json;q=0.9");
                 c.setRequestProperty("Accept-Language", ReadPage.languages(Locale.getDefault()));
             } else {

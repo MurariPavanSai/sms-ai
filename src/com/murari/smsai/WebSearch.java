@@ -1,6 +1,8 @@
 package com.murari.smsai;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.json.JSONArray;
@@ -27,8 +29,8 @@ final class WebSearch extends Tool {
     }
 
     private String tavily(String query, String recent, long deadline) throws Exception {
-        JSONArray found = tavilyOnce(query, recent, deadline);
-        if (recent != null && found.length() < 2) found = tavilyOnce(query, null, deadline);   // too strict: search all dates
+        JSONArray found = tavilyOnce(query, recent, null, deadline);
+        if (recent != null && found.length() < 2) found = tavilyOnce(query, null, null, deadline);   // too strict: search all dates
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < found.length(); i++) {
             JSONObject o = found.getJSONObject(i);
@@ -41,12 +43,55 @@ final class WebSearch extends Tool {
         return b.toString();
     }
 
-    private JSONArray tavilyOnce(String query, String recent, long deadline) throws Exception {
+    /** One result of a search. text: an extract, or the whole page once it was opened. */
+    static final class Page {
+        final String url, title, date; String text;
+        Page(String url, String title, String date, String text) { this.url = url; this.title = title; this.date = date; this.text = text; }
+        String host() { return java.net.URI.create(url).getHost().replaceFirst("^www\\.", ""); }
+    }
+
+    /** The results one by one, for a deep research. site: only from there, or null. Needs Tavily. */
+    List<Page> pages(String query, String site, long deadline) throws Exception {
+        JSONArray found = tavilyOnce(Brain.shorten(query, 380), null, site, deadline);
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i < found.length(); i++) {
+            JSONObject o = found.getJSONObject(i);
+            String url = Links.tidy(o.optString("url")), date = o.optString("published_date", "");
+            if (url == null) continue;
+            links.allow(url);
+            pages.add(new Page(url, Brain.shorten(o.optString("title").replaceAll("\\s+", " "), 160), "null".equals(date) ? "" : Brain.shorten(date, 16), Brain.shorten(o.optString("content"), 900)));
+        }
+        return pages;
+    }
+
+    /** The parts of these pages that fit the question. For PDFs and pages that only work in a browser, which this app cannot open itself. Empty if it fails. */
+    Map<String, String> extract(List<Page> pages, String about, long deadline) throws java.io.IOException {
+        Map<String, String> texts = new LinkedHashMap<>();
+        try {
+            JSONArray urls = new JSONArray();
+            for (Page p : pages) urls.put(p.url);
+            JSONObject body = new JSONObject().put("urls", urls).put("query", Brain.shorten(about, 300)).put("chunks_per_source", 5).put("extract_depth", "basic").put("format", "text");
+            Http.Response r = http.post("https://api.tavily.com/extract", key(), body.toString(), left(deadline));
+            JSONArray found = r.code != 200 ? null : new JSONObject(r.body).optJSONArray("results");
+            for (int i = 0; found != null && i < found.length(); i++) {
+                String url = Links.tidy(found.getJSONObject(i).optString("url")), text = found.getJSONObject(i).optString("raw_content");
+                if (url != null && text.length() > 80) texts.put(url, text);
+            }
+        } catch (java.net.SocketTimeoutException | org.json.JSONException e) { /* then it goes on without them */ }
+        return texts;
+    }
+
+    private Map<String, String> key() {
         Map<String, String> h = new LinkedHashMap<>();
         h.put("Authorization", "Bearer " + tavilyKey);
+        return h;
+    }
+
+    private JSONArray tavilyOnce(String query, String recent, String site, long deadline) throws Exception {
         JSONObject body = new JSONObject().put("query", query).put("search_depth", "basic").put("max_results", 6);
         if (recent != null) body.put("time_range", recent);
-        Http.Response r = http.post("https://api.tavily.com/search", h, body.toString(), left(deadline));
+        if (site != null) body.put("include_domains", new JSONArray().put(site));
+        Http.Response r = http.post("https://api.tavily.com/search", key(), body.toString(), left(deadline));
         if (r.code != 200) throw new Problem("Web search failed with code " + r.code + (r.code == 401 ? ": the Tavily key was refused" : ""));
         JSONArray found = new JSONObject(r.body).optJSONArray("results");
         return found == null ? new JSONArray() : found;

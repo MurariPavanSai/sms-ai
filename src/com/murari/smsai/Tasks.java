@@ -18,8 +18,9 @@ import org.json.JSONObject;
  * These tools only write a line into the list. Brain.work does it when its time comes, with tools that only look things up.
  */
 final class Tasks {
-    static final int RESEARCH_A_DAY = 5, TRIES = 3, WATCH_TRIES = 6, WATCH_DAYS = 14, WATCH_DAYS_MAX = 60;
-    static final long RETRY_MS = 5 * 60_000L, LATE_MS = 6 * 3600_000L;
+    static final int RESEARCH_A_DAY = 5, TRIES = 3, WATCH_TRIES = 6, STORY_TRIES = 8, WATCH_DAYS = 14, WATCH_DAYS_MAX = 60;
+    static final long RETRY_MS = 5 * 60_000L, LATE_MS = 6 * 3600_000L, SLICE_MS = 4 * 60_000L;
+    static final String STORY = "story";   // the state of a deep research is kept under this name and its number
     private static final String[] CHECKS = {"08:00", "12:00", "16:00", "20:00"};   // when a WATCH looks. More would use up the free searches of a month
 
     /** What is being worked on right now, for the screen. Not saved: after a restart nothing is running. */
@@ -34,13 +35,17 @@ final class Tasks {
         t.add(research(phone, store));
         t.add(lookup(phone, store).plans());
         t.add(watch(phone, store).plans());
+        if (!Report.all(store).isEmpty()) t.add(Report.tool(store, phone));
         return t;
     }
 
     private static Tool research(Phone phone, Brain.Store store) {
         return new Tool("start_research", "Works on a question in the background for a few minutes, reads many sources, and texts the user the result. For 'research ...', 'compare ... in detail', 'look into ...', 'take your time'. Not for quick facts, reviews, prices or news: answer those yourself.", 1,
-                "question", "The whole question with every condition the user gave, understandable without the conversation, in the user's language.") {
+                "question", "The whole question with every condition the user gave, understandable without the conversation, in the user's language.",
+                "depth", "story or quick. story, about 20 minutes: collects facts from many sides, connects them by cause and effect and tells them as a story with sources. For 'deep research', 'analyse', 'case study', 'connect the dots', 'the story behind ...', and for anything wide that someone wants to understand: careers and what to learn, industries, the economy, how or why something came about. "
+                        + "quick, about 5 minutes: for choosing a product or place, comparing two things, and single questions. Leave out for quick.") {
             @Override Out run(JSONObject args, long deadline) throws Exception {
+                if (args.optString("depth", "").trim().toLowerCase(Locale.ROOT).startsWith("story")) return story(args);
                 String text = task(args, "question"), today = new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date());
                 Reminders list = new Reminders(store, phone);
                 synchronized (Tasks.class) {   // the model can ask for two at once
@@ -51,6 +56,22 @@ final class Tasks {
                     Reminders.Item i = list.add(Reminders.Kind.RESEARCH, text, System.currentTimeMillis(), "", 0);
                     store.remember("research", new JSONObject().put("day", today).put("n", n + 1).toString());
                     return started(i);
+                }
+            }
+            private Out story(JSONObject args) throws Exception {
+                String text = task(args, "question"), today = new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date()), month = today.substring(0, 6);
+                Reminders list = new Reminders(store, phone);
+                synchronized (Tasks.class) {
+                    Reminders.Item i = null;
+                    for (Reminders.Item x : list.all()) if (x.kind == Reminders.Kind.STORY && x.text.equals(text)) i = x;
+                    if (i == null) {
+                        JSONObject used = Brain.json(store.recall("stories"));
+                        int n = today.equals(used.optString("day")) ? used.optInt("n") : 0, all = month.equals(used.optString("month")) ? used.optInt("all") : 0;
+                        if (n >= Story.A_DAY || all >= Story.A_MONTH) throw new Problem((n >= Story.A_DAY ? "Today's " + Story.A_DAY : "This month's " + Story.A_MONTH) + " deep researches are used up. Offer a quick research instead: it is started with depth quick.");
+                        i = list.add(Reminders.Kind.STORY, text, System.currentTimeMillis(), "", 0);
+                        store.remember("stories", new JSONObject().put("day", today).put("n", n + 1).put("month", month).put("all", all + 1).toString());
+                    }
+                    return Out.enough(say("Deep research: ", i.text, ". It takes about 5 to 30 minutes, then I text you the story. STOP " + i.id + " ends it."), "this phone");
                 }
             }
             private Out started(Reminders.Item i) { return Out.enough(say("Researching: ", i.text, ". I will text you the result in a few minutes. STOP " + i.id + " ends it."), "this phone"); }
@@ -95,7 +116,7 @@ final class Tasks {
     }
 
     private static String task(JSONObject args, String key) throws Tool.Problem {
-        String t = PhoneTools.clean(Tool.need(args, key), 400);
+        String t = PhoneTools.clean(Tool.need(args, key), 600);
         if (t.length() < 3) throw new Tool.Problem("Missing " + key);
         return t.replaceFirst("[.\\s]+$", "");
     }
@@ -114,7 +135,7 @@ final class Tasks {
         return before + after;
     }
 
-    static int tries(Reminders.Kind kind) { return kind == Reminders.Kind.WATCH ? WATCH_TRIES : TRIES; }
+    static int tries(Reminders.Kind kind) { return kind == Reminders.Kind.WATCH ? WATCH_TRIES : kind == Reminders.Kind.STORY ? STORY_TRIES : TRIES; }
 
     /** After a failure: soon at first, and a WATCH then goes on at its usual times. */
     static long retry(Reminders.Item i, long now) { return i.kind == Reminders.Kind.WATCH && i.tries >= TRIES ? nextCheck(now) : now + RETRY_MS * i.tries; }
